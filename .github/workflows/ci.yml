@@ -1,0 +1,109 @@
+# 푸시·PR마다 백엔드(ruff, pytest + Postgres)와 확장(tsc, vitest, build), 실제 크롬 E2E를 검사한다.
+# 외부 API 키는 쓰지 않는다: 테스트는 모의 응답으로 돌고, 평가셋 회귀 테스트(오탐 0건)도 여기서 함께 돈다.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: scam
+          POSTGRES_PASSWORD: scam
+          POSTGRES_DB: scam_shield
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scam -d scam_shield"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - name: Apply schema
+        env:
+          PGPASSWORD: scam
+        run: psql -h localhost -U scam -d scam_shield -v ON_ERROR_STOP=1 -q -f ../db/schema.sql
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - name: Tests
+        env:
+          DOMAIN_AGE_LOOKUP: "false"
+        run: uv run pytest -q
+
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: npm run compile
+      - run: npm test
+      - run: npm run build
+
+  # 빌드한 확장을 실제 크롬(헤드리스)에 올려 경고창·팝업 검사를 끝까지 확인한다.
+  # API는 DB·키 없이 규칙만으로 띄운다 (러너에 기본으로 깔린 google-chrome 사용).
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - name: Start API
+        working-directory: backend
+        env:
+          DATABASE_URL: ""
+          DOMAIN_AGE_LOOKUP: "false"
+        run: |
+          uv sync --frozen
+          # uv run으로 띄우면 uv 캐시 잠금을 쥐고 있어 작업 정리(캐시 정리)가 5분 기다리다 실패한다
+          nohup .venv/bin/uvicorn app.main:app --port 8000 > ../api.log 2>&1 &
+      - name: Build extension
+        working-directory: extension
+        env:
+          VITE_E2E: "1" # 시험용 장터 주소(listing.localhost)를 알아보는 빌드. 배포 빌드에는 없다
+        run: |
+          npm ci
+          npm run build
+      - name: E2E
+        working-directory: extension
+        run: npm run e2e
+      - if: always()
+        run: cat api.log
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-warning
+          path: extension/e2e-warning.png
+          if-no-files-found: ignore

@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / WXT
+node_modules/
+extension/.output/
+extension/.wxt/
+*.zip
+
+# 비밀값
+.env
+.env.*
+!.env.example
+# 확장의 운영 API 주소(비밀값 아님). 없으면 빌드가 localhost를 보게 된다
+!extension/.env.production
+
+# OS / 편집기
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.models/
+
+# e2e가 남기는 화면 사진 (E2E_SHOTS=1)
+extension/e2e-*.png
+
+# 이 PC의 Claude 설정
+.claude/
+
+# 규칙 조정 일지 (개인 작업 기록, 저장소에 올리지 않음)
+docs/eval-log.md
+
+# 웹스토어 등록 자료 (제출용, 저장소에 올리지 않음)
+docs/store-listing.md
+docs/store/

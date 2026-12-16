@@ -1,0 +1,10 @@
+# 저장소 안은 모두 LF로 둔다
+* text=auto
+# 리눅스(운영 VM, 컨테이너)에서 그대로 쓰는 파일은 Windows에서 받아도 LF로 둔다 (CRLF면 sh·cron이 깨짐)
+*.sh text eol=lf
+deploy/crontab text eol=lf
+deploy/Caddyfile* text eol=lf
+Dockerfile text eol=lf
+# PowerShell 5.1이 한글을 읽으려면 BOM이 필요하므로 바꾸지 않는다
+*.ps1 -text
+*.png binary

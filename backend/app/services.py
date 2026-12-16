@@ -1,0 +1,106 @@
+"""2·3단계에서 쓰는 외부 연동.
+
+- blocklist: URLhaus 피드 + 사용자 신고 (Postgres blocklist_url, DB가 없으면 메모리)
+- safe_browsing: Google Safe Browsing Lookup (API 키가 있을 때만)
+- case_search: bge-m3 임베딩 + pgvector 유사 사례 검색 (DB의 case_chunk, 모델·DB가 없으면 빈 결과)
+- domain_age: RDAP 도메인 생성일 조회 (DOMAIN_AGE_LOOKUP=false면 끔)
+- llm_judge: OpenAI 호환 → Groq → Gemini 순 (app.llm, 키가 없으면 판정하지 않음)
+- cache: URL·텍스트 판정과 위험 URL prefix 목록의 메모리 캐시
+
+서버 시작 시 app.main의 lifespan이 설정을 보고 실제 구현으로 바꿔 끼운다.
+"""
+
+import hashlib
+import re
+import time
+from dataclasses import dataclass
+from typing import Any
+
+from app.blocklist import BlocklistStore, MemoryBlocklistStore
+from app.cases.store import CaseStore
+from app.domain_age import RdapDomainAge
+from app.embedding import Embedder
+from app.llm import Judge, NoJudge
+from app.reports import MemoryReportStore, ReportStore
+from app.safe_browsing import SafeBrowsingClient
+
+
+@dataclass(frozen=True)
+class CaseHit:
+    title: str
+    source: str
+    url: str
+    similarity: float
+    scam_type: str
+    excerpt: str
+
+
+EXCERPT_CHARS = 160
+# 원문(보도자료·생활법령)의 목록 기호. 발췌문에 그대로 두면 "□ 파밍 ○ 사기범이 ①…"처럼 읽기 어렵다
+_BULLETS = re.compile(r"[□■○●◦◎◇◆▶▷►•※☞①②③④⑤⑥⑦⑧⑨⑩]+")
+
+
+class CaseSearch:
+    """마스킹한 메시지와 가장 비슷한 사례 청크를 찾아, 문서당 하나씩 유사도 순으로 돌려준다."""
+
+    def __init__(self, store: CaseStore | None = None, embedder: Embedder | None = None) -> None:
+        self.store = store
+        self.embedder = embedder
+
+    def search(self, masked_text: str, k: int = 3) -> list[CaseHit]:
+        if self.store is None or self.embedder is None:
+            return []
+        chunks = self.store.search(self.embedder.embed([masked_text])[0], k * 4)
+        best: dict[str, CaseHit] = {}
+        seen_text: set[str] = set()
+        for c in chunks:  # 유사도 내림차순이므로 문서마다 처음 나온 청크가 가장 비슷하다
+            excerpt = " ".join(_BULLETS.sub(" ", c.content).split())
+            # 생활법령은 같은 본문을 여러 페이지(주소)에 싣는다. 주소가 달라도 본문이 같으면 한 번만
+            if c.url in best or excerpt in seen_text:
+                continue
+            seen_text.add(excerpt)
+            if len(excerpt) > EXCERPT_CHARS:
+                excerpt = excerpt[:EXCERPT_CHARS].rstrip() + "…"
+            title = " ".join(_BULLETS.sub(" ", c.title).split())  # "인터넷 쇼핑 - □ 사고 접수"
+            best[c.url] = CaseHit(title, c.source, c.url, round(c.similarity, 3), c.scam_type, excerpt)
+        return list(best.values())[:k]
+
+
+class TtlCache:
+    """B-04 결과 캐시. 서버 한 대(uvicorn 프로세스 하나) 기준 메모리 구현이다.
+    서버를 여러 대로 늘리면 check_cache 테이블(db/schema.sql)로 옮긴다."""
+
+    def __init__(self, ttl_seconds: int = 86_400, max_items: int = 5_000) -> None:
+        self.ttl = ttl_seconds
+        self.max_items = max_items
+        self._store: dict[str, tuple[float, Any]] = {}
+
+    @staticmethod
+    def key(kind: str, value: str) -> str:
+        return hashlib.sha256(f"{kind}:{value}".encode()).hexdigest()
+
+    def get(self, key: str) -> Any | None:
+        item = self._store.get(key)
+        if item is None or item[0] < time.time():
+            self._store.pop(key, None)
+            return None
+        return item[1]
+
+    def set(self, key: str, value: Any, ttl_seconds: float | None = None) -> None:
+        # 가득 찼을 때 새 키만 가장 오래 넣은 것을 밀어낸다 (있는 키를 덮어쓸 때는 지울 필요가 없다)
+        if key not in self._store and len(self._store) >= self.max_items:
+            self._store.pop(next(iter(self._store)))
+        self._store[key] = (time.time() + (self.ttl if ttl_seconds is None else ttl_seconds), value)
+
+    def clear(self) -> None:
+        self._store.clear()
+
+
+blocklist: BlocklistStore = MemoryBlocklistStore()
+safe_browsing: SafeBrowsingClient | None = None
+domain_age: RdapDomainAge | None = None
+case_search = CaseSearch()
+reports: ReportStore = MemoryReportStore()
+llm_judge: Judge = NoJudge()
+# URL 결과는 새 위협을 놓치지 않게 1시간, Safe Browsing 일치 결과는 cacheDuration까지만 둔다
+cache = TtlCache(ttl_seconds=3_600)

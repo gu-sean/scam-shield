@@ -1,0 +1,680 @@
+"""탐지 파이프라인: 규칙 → DB·RAG → (애매할 때만) LLM."""
+
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+
+from app import services
+from app.detection.domain import analyze_url, extract_host, is_shortener, official_brand, redirect_targets
+from app.detection.masking import mask_text
+from app.detection.scoring import PATTERN_COMBO_MIN, needs_llm, risk_level, score
+from app.detection.text_rules import (
+    LURE_CODES,
+    analyze_text,
+    extract_urls,
+    guess_scam_type,
+    money_request,
+    rule_view,
+    script_combo,
+    sensitive_request,
+    warning_context,
+)
+from app.safe_browsing import ADVISORY_URL, ATTRIBUTION, SafeBrowsingMatch
+from app.schemas import (
+    CheckTextRequest,
+    CheckTextResponse,
+    CheckUrlRequest,
+    CheckUrlResponse,
+    Reason,
+    SimilarCase,
+)
+
+# bge-m3 코사인 유사도가 이 이상인 사례만 보여주거나 LLM에 넘긴다 (정상 메시지 중앙값 0.51 바로 위).
+SIMILAR_CASE_DISPLAY_MIN = 0.53
+# 결과에 보여 줄 사례 수. 판정한 수법과 유형이 같은 것만 보여 주므로 넉넉히 찾은 뒤 거른다.
+# 사례가 길면 '이렇게 하세요'가 아래로 밀리므로 둘까지만
+SIMILAR_CASE_SEARCH = 8
+SIMILAR_CASE_SHOW = 2
+
+ACTIONS: dict[str | None, list[str]] = {
+    "impersonation": [
+        "기존 번호로 직접 전화해서 본인인지 확인하세요",
+        "송금했다면 즉시 112 또는 은행 고객센터에 지급정지를 요청하세요",
+    ],
+    "secondhand": [
+        "거래는 플랫폼 안 채팅과 플랫폼 결제 기능으로만 하세요",
+        "판매자가 보낸 결제 링크는 누르지 말고, 앱에서 직접 결제 화면을 여세요",
+    ],
+    "phishing": [
+        "링크를 누르지 말고 공식 앱이나 공식 사이트로 직접 접속하세요",
+        "이미 입력했다면 비밀번호를 바꾸고 해당 기관에 알리세요",
+    ],
+    None: ["의심되면 보내는 사람에게 다른 경로로 사실 여부를 확인하세요"],
+}
+
+# 주제별 행동 안내. 규칙이 처음 보는 문장을 잘 못 잡는 두 분야(집 계약·받은 전화)는 위험도가 '낮음'이어도
+# 그 주제라면 확인할 점을 알려 준다. 판정이 아니라 누구에게나 맞는 확인 방법이다
+HOUSING_TOPIC = re.compile(
+    r"전세|월세|원룸|투룸|오피스텔|보증금|가계약|계약금|잔금|등기|집주인|임대|세입자|전입\s?신고|확정\s?일자"
+    r"|선순위|근저당|신탁|급매|임대차"
+)
+CALL_TOPIC = re.compile(r"전화|통화|ars|자동\s?응답", re.I)
+# 전화 이야기 중 돈·계좌·비밀번호·앱이 나올 때만 ("엄마가 전화로 김치 가지러 오래"는 빼기)
+CALL_MONEY = re.compile(
+    r"돈|현금|계좌|통장|이체|송금|입금|비번|비밀\s?번호|인증|otp|카드|주민\s?번호|앱|설치|원격", re.I
+)
+TOPIC_ACTIONS = {
+    "housing": [
+        "계약금·보증금은 등기부등본에 나온 소유자 본인 명의 계좌로만 보내세요",
+        "계약 전에 집을 직접 보고, 등기부등본과 전세보증보험 가입 가능 여부를 확인하세요",
+    ],
+    "call": [
+        "수사기관·금융회사는 전화로 이체, 현금 전달, 앱 설치, 비밀번호를 요구하지 않습니다",
+        "전화를 끊고 공식 대표번호로 직접 걸어 사실인지 확인하세요",
+    ],
+    "id_theft": [
+        "문자나 전화가 알려 준 번호로 걸지 말고, 기관·회사 공식 홈페이지의 대표번호로 직접 확인하세요",
+        "주민센터·통신사·카드사는 명의 도용이나 정보 유출을 이유로 돈을 옮기거나 계좌를 등록하게 하지 않습니다",
+    ],
+    "customs": [
+        "관세·통관 비용은 담당자 개인 계좌나 문자 링크로 받지 않습니다. 돈을 보내지 마세요",
+        "관세는 관세청 유니패스(unipass.customs.go.kr)에서 송장 번호로 직접 조회·납부하세요",
+    ],
+    "exam_fraud": [
+        "시험 문제 유출·점수 조작·무시험 자격증은 사기이거나 불법입니다. 돈을 보내지 마세요",
+        "자격증·시험은 큐넷(q-net.or.kr)이나 시험 주관 기관의 공식 사이트에서만 확인하세요",
+    ],
+    "remote_app": [
+        "구독 해지·환불은 앱이나 웹사이트의 결제 관리에서, 폰 백업·수리는 공식 서비스센터에서 직접 합니다. "
+        "원격 앱은 설치하지 말고 접속 번호도 알려 주지 마세요",
+        "이미 설치했다면 인터넷을 끊고 앱을 지운 뒤, 은행 대표 번호로 전화해 계좌 지급정지를 요청하세요",
+    ],
+    "withdraw_fee": [
+        "묶인 돈을 출금하려면 수수료를 먼저 내라는 곳은 사기입니다. 수수료는 원래 출금액에서 뗍니다",
+        "돈을 더 보내지 말고, 거래소·게임의 공식 앱이나 고객센터에서 정산 상태를 직접 확인하세요",
+    ],
+    "refund_fee": [
+        "보증금·환불금을 돌려주는데 수수료를 먼저 받는 곳은 없습니다. 돈을 보내지 마세요",
+        "계약한 회사의 앱이나 대표 번호로 환불 상태를 직접 확인하세요",
+    ],
+    "pet_sale": [
+        "운송·검역 중이라며 '돌려준다'는 돈을 계속 요구하는 분양은 사기입니다. 더 보내지 마세요",
+        "반려동물은 보호소·분양처에 직접 가서 보고, 계약서를 쓴 뒤 데려오세요",
+    ],
+    "fast_track": [
+        "등급 심사·입소·검사 순서는 돈으로 앞당길 수 없습니다. 사례비·소개비를 보내지 마세요",
+        "해당 기관(건보공단, 병원, 요양 시설)의 대표 번호로 직접 순서와 절차를 확인하세요",
+    ],
+    "ritual": [
+        "부적·굿·기도를 안 하면 가족이 다친다며 겁을 주고 돈을 요구하는 것은 흔한 사기 수법입니다. 돈을 보내지 마세요",
+        '"가족에게 말하면 효험이 없다"는 말은 상의를 막으려는 것입니다. 보내기 전에 가족과 먼저 이야기하세요',
+        "이미 보냈다면 은행에 지급정지를 요청하고 경찰(112)에 신고하세요",
+    ],
+    "auction": [
+        "법원 경매 보증금·잔금은 법원에, 공매 입찰 보증금은 온비드 안에서 냅니다. "
+        "개인·사무실 계좌나 문자 링크로 보내지 마세요",
+        "대리 입찰은 법무사·변호사처럼 자격 있는 사람에게 위임장을 써서 맡기고, "
+        "사건 번호는 법원 경매정보·온비드에서 직접 확인하세요",
+    ],
+    "apartment": [
+        "관리비·공사 분담금은 관리비 고지서의 단지 계좌로만 냅니다. 관리소장·동대표 개인 계좌로 보내지 마세요",
+        "소방·가스 점검원은 물건을 팔거나 과태료를 그 자리에서 받지 않습니다. 관리사무소에 직접 전화해 확인하세요",
+    ],
+    "free_item": [
+        "공짜로 준다며 운송비·배송비를 먼저 보내라는 것은 흔한 사기입니다. "
+        "운송비는 물건을 받을 때 기사님께 직접 내세요",
+        "가능하면 직접 가서 물건을 보고 가져오세요",
+    ],
+    "memorial": [
+        "봉안당·묘지 분양권을 비싸게 되사 준다며 하나 더 사라는 연락은 추가 대금만 받고 사라지는 사기입니다",
+        "분양권을 팔거나 사기 전에 그 시설에 직접 전화해 확인하세요",
+    ],
+    "extortion": [
+        "해킹·녹화했다는 협박은 대부분 거짓입니다. 돈이나 코인을 보내지 말고 답장도 하지 마세요",
+        "메시지를 캡처해 두고 경찰청 사이버범죄 신고시스템(ecrm.police.go.kr)이나 112에 신고하세요",
+    ],
+    "password_ask": [
+        "어떤 기관·회사도 지금 쓰는 비밀번호나 카드 번호를 문자로 묻지 않습니다. 알려 주지 마세요",
+        "이미 알려 줬다면 바로 비밀번호를 바꾸고 2단계 인증을 켜세요",
+    ],
+    "gov_payout": [
+        "정부 지원금·환급금은 수수료를 받지 않고, 문자로 카드 번호·주민번호·인증서 비밀번호를 묻지 않습니다",
+        "지원금은 정부24(gov.kr)·홈택스나 카드사 앱, 주민센터에서 직접 조회·신청하세요",
+    ],
+    "side_job": [
+        "먼저 돈을 내게 하는 부업·알바는 사기입니다. 이미 낸 돈을 돌려받으려고 더 내지 마세요",
+        "보낸 계좌와 대화 내용을 캡처해 두고 은행에 지급정지를, 경찰(112)에 신고하세요",
+    ],
+    "invest_tip": [
+        "내부 정보·수익 보장을 약속하는 투자 권유는 사기이거나 불법입니다. 돈을 보내지 마세요",
+        "투자하려면 금융감독원 파인(fine.fss.or.kr)에서 제도권 금융회사인지 먼저 확인하세요",
+    ],
+    "mail_login": [
+        "메일 속 링크·첨부로 로그인하지 말고, 회사 포털이나 서비스 앱을 직접 열어 확인하세요",
+        "이미 암호를 넣었다면 바로 암호를 바꾸고 회사 보안 담당자(또는 서비스 고객센터)에 알리세요",
+    ],
+    "fake_deposit": [
+        "입금 캡처·영수증은 쉽게 만들 수 있습니다. 은행 앱이나 거래 앱에서 돈이 실제로 들어온 것을 본 뒤에 보내세요",
+        "더 보냈다며 돌려 달라는 돈은 받은 계좌로만, 은행을 통해 반환 절차로 처리하세요",
+    ],
+    "ticket_account": [
+        "계정째 넘기는 티켓은 판매자가 언제든 취소·재판매할 수 있습니다. 예매처의 공식 양도 기능으로만 거래하세요",
+    ],
+    "qr": [
+        "붙어 있는 QR 대신 기관·회사의 공식 앱이나 홈페이지에서 직접 조회하고 납부하세요",
+        "QR로 연 화면에 카드번호·은행 로그인·OTP를 넣었다면 카드사와 은행에 바로 알려 정지하세요",
+    ],
+    "gift_pin": [
+        "상품권 핀번호를 보내는 것은 돈을 보내는 것과 같고 되돌릴 수 없습니다",
+        "메신저 말고 원래 알던 전화번호로 직접 걸어 본인인지 확인하세요",
+    ],
+    "rental_loan": [
+        "휴대폰 렌탈·개통을 대가로 돈을 주는 것은 불법 사금융입니다. 렌탈료와 위약금은 모두 명의자에게 남습니다",
+        "이미 계약했다면 금융감독원 1332에 상담하세요",
+    ],
+    "school_fee": [
+        "학교 돈(수학여행·방과후·급식비)은 스쿨뱅킹이나 학교 계좌로 냅니다. 개인 계좌로 보내지 마세요",
+        "학교 대표 번호로 행정실에 직접 전화해 안내가 맞는지 확인하세요",
+    ],
+    "accident": [
+        "사고 합의는 보험사·경찰을 거치고 만나서 합의서를 쓴 뒤 합니다. 문자로 받은 계좌로 합의금을 보내지 마세요",
+        "사고 영상·접수는 내 보험사 대표번호(앱)로 직접 확인하고, 문자 속 링크는 누르지 마세요",
+    ],
+    "small_business": [
+        "광고·정산 계좌·리뷰 신고는 배달앱·지도 앱의 사장님 사이트(광고 센터)에 직접 로그인해서 하세요. "
+        "링크로 계좌 비밀번호를 받는 곳은 없습니다",
+        "검색 순위·리뷰 삭제를 보장한다며 돈을 먼저 받는 곳에는 보내지 마세요",
+        "단말기·가맹점 문의는 카드 뒷면이나 가맹점 계약서의 대표번호로 확인하세요. "
+        "남는 돈을 대신 보내 달라는 주문은 받지 마세요",
+    ],
+    "foreign_resident": [
+        "체류 연장·비자·사업장 변경은 하이코리아(hikorea.go.kr)나 출입국·외국인관서, 고용센터에서만 합니다. "
+        "개인 계좌로 수수료·알선비를 받지 않습니다",
+        "모르면 외국인종합안내센터 1345(해외 +82-2-1345)에 물어보세요. "
+        "협박을 받았다면 돈을 보내지 말고 112에 신고하세요",
+        "본국 송금은 은행·등록된 해외송금 업체로만 하세요. 개인 계좌로 원화를 보내는 대행은 돈을 잃기 쉽습니다",
+    ],
+    "home_service": [
+        "관리사무소·가스·설치 기사는 방문 전에 개인 계좌로 출장비·자재비를 받지 않습니다. "
+        "관리사무소나 업체 대표번호로 직접 전화해 확인하세요",
+        "공사·수리비는 계약서·견적에 먼저 동의하고 끝난 뒤 카드로 내세요. "
+        "맡긴 물건을 폐기하겠다며 추가 비용을 재촉하면 업체 대표번호로 확인하세요",
+    ],
+    "resale_fee": [
+        "진짜 매입·위탁 업체는 감정·보관 비용을 판매 대금에서 빼거나 매장에서 받습니다. "
+        "파는 사람이 먼저 돈을 보내지 마세요",
+        "세관·관부가세는 받는 사람 이름으로 직접 내야 합니다. 남의 관부가세를 대신 내 주지 마세요",
+    ],
+    "win_fee": [
+        "당첨 상품을 받으려고 확인비·수수료를 내는 일은 없습니다. "
+        "응모한 공식 앱·사이트에서 당첨 여부를 직접 확인하세요",
+        "무료 샘플이라며 배송비만 결제하라는 링크에 카드 정보를 넣지 마세요. 정기결제가 걸릴 수 있습니다",
+    ],
+    "sangjo": [
+        "상조 회사 폐업·이관 여부와 남은 돈은 공정거래위원회 '내상조 찾아줘'에서 직접 확인하세요. "
+        "문자로 이관 비용을 내지 마세요",
+        "이미 냈다면 입금 내역을 챙겨 은행에 지급정지를 요청하고 경찰(112)에 신고하세요",
+    ],
+    "full_prepay": [
+        "오늘만 싸다며 전액을 먼저 달라는 곳은 피하세요. "
+        "계약서를 쓰고 카드로 나눠 내면 문제가 생겨도 돌려받기 쉽습니다",
+        "대표·개인 계좌로 전액을 보내지 말고, 사업자 정보를 확인한 뒤 거래하세요",
+    ],
+    "car_takeover": [
+        "리스·할부 승계는 리스사·캐피탈사 심사를 거쳐 명의를 넘긴 뒤에 돈을 주고받으세요. 먼저 보내지 마세요",
+        "명의 이전 없이 타라는 차는 대포차입니다. 산 사람도 처벌받을 수 있으니 거래하지 마세요",
+    ],
+    "arrears": [
+        "공공요금·세금은 고지서의 납부 번호나 한전·위택스·홈택스·건강보험 앱으로만 내세요. 담당자 계좌로 받지 않습니다",
+        "밀린 게 있는지는 고지서에 적힌 대표번호(한전 123, 건강보험 1577-1000)로 직접 확인하세요",
+    ],
+    "sns_account": [
+        "인증 배지·저작권 신고·계정 정지는 앱 안의 알림·설정에서만 확인하세요. 문자·DM 속 링크로 로그인하지 마세요",
+        "이미 로그인했다면 비밀번호를 바꾸고 2단계 인증을 켠 뒤, 앱의 계정 센터에서 로그인 기록을 확인하세요",
+    ],
+    "wallet_seed": [
+        "복구 문구·개인키는 지갑 그 자체입니다. 거래소·지갑 회사는 절대 묻지 않으니 어디에도 입력하거나 보내지 마세요",
+        "이미 입력했다면 남은 자산을 새 지갑으로 바로 옮기고, 경찰(112)·거래소 고객센터에 알리세요",
+    ],
+    "home_access": [
+        "택배·관리실은 도어락 번호나 집 비는 시간을 묻지 않습니다. "
+        "알려 주지 말고, 관리사무소·택배사 대표번호로 직접 확인하세요",
+        "이미 알려 줬다면 비밀번호를 바로 바꾸고, 낯선 사람이 오가면 경찰(112)에 알리세요",
+    ],
+    "child_hurt": [
+        "아이 학교·담임 선생님이나 아이에게 직접 전화해 확인하세요. 진짜 학교·병원은 아이 이름을 묻지 않습니다",
+        "아이 정보를 보내지 말고, 데려간다는 말이 걱정되면 바로 112에 신고하세요",
+    ],
+    "money_mule": [
+        "남의 돈을 받아 옮겨 주면 사기 피해금 세탁에 쓰여, 계좌 주인도 처벌받고 계좌가 막힙니다. "
+        "계좌를 빌려주지 마세요",
+        "이미 돈이 들어왔다면 옮기지 말고 은행에 알린 뒤 경찰(112)에 신고하세요",
+    ],
+    "overseas_prepay": [
+        "환전·비자·학비는 은행·대사관·학교를 통해 직접 처리하세요. 개인에게 먼저 돈을 보내지 마세요",
+        "이미 보냈다면 대화 내용을 캡처해 두고 은행에 지급정지를, 경찰(112)에 신고하세요",
+    ],
+    "embassy": [
+        "대사관·출입국은 문자로 벌금을 매기지 않습니다. 하이코리아나 외국인종합안내센터(1345)에서 직접 확인하세요",
+        "문자 속 계좌로 돈을 보내지 마세요",
+    ],
+    "off_app": [
+        "앱 밖에서 보낸 돈은 앱이 보호하지 못합니다. 예약·결제는 앱 안에서만 하세요",
+        "이미 보냈다면 대화 내용을 캡처해 두고 은행에 지급정지를, 경찰(112)에 신고하세요",
+    ],
+    "membership": [
+        "회원권은 카드 할부로 내면 폐업 때 카드사에 할부 항변을 신청해 남은 돈을 돌려받을 수 있습니다. "
+        "현금·개인 계좌로 내지 마세요",
+        "이미 냈다면 한국소비자원 1372에 상담하세요",
+    ],
+    "hostage_fee": [
+        "계약서에 없는 돈은 그 자리에서 보내지 않아도 됩니다. 계약서와 견적서를 보여 주세요",
+        "짐·차량·반려동물을 돌려주지 않으면 경찰(112)에 신고하세요",
+    ],
+    "land_share": [
+        "땅값 상승을 보장하는 사람은 없습니다. 계약 전에 등기부등본과 토지이음(토지이용계획)에서 개발 계획을 직접 "
+        "확인하세요",
+        "지분으로 산 땅은 팔기도 개발하기도 어렵습니다. 이미 계약했다면 금융감독원 1332나 경찰(112)에 상담하세요",
+    ],
+    "lotto_pick": [
+        "로또 번호는 추첨이라 누구도 맞힐 수 없습니다. 회비를 내지 마세요",
+        "이미 냈다면 결제 내역을 남기고 한국소비자원 1372에 환불을 상담하세요",
+    ],
+    "apk": [
+        "문자로 받은 설치 파일(.apk)은 열지 마세요. 진짜 앱은 앱 마켓에서만 받습니다",
+        "이미 설치했다면 비행기 모드로 바꾸고 앱을 지운 뒤, 휴대폰 대리점이나 118(인터넷진흥원)에 점검을 요청하세요",
+    ],
+}
+# 규칙으로 고르는 주제 안내 (낱말보다 정확하다)
+CODE_TOPICS = (
+    (frozenset({"ID_THEFT_CALLBACK", "BREACH_BAIT", "CALL_REDIRECT_NUMBER"}), "id_theft"),
+    (frozenset({"PHONE_RENTAL_LOAN", "LOAN_VIA_BIZ_REGISTRATION"}), "rental_loan"),
+    (frozenset({"HACK_EXTORTION"}), "extortion"),
+    (frozenset({"CUSTOMS_PERSONAL_ACCOUNT"}), "customs"),
+    (frozenset({"ACADEMIC_FRAUD", "NO_EXAM_CERT"}), "exam_fraud"),
+    (frozenset({"REFUND_REMOTE_APP", "REMOTE_ACCESS_NUMBER"}), "remote_app"),
+    (frozenset({"SCHOOL_FEE_PERSONAL_ACCOUNT"}), "school_fee"),
+    (frozenset({"APK_FILE_INSTALL"}), "apk"),
+    (frozenset({"SEED_PHRASE_ASK", "AIRDROP_GAS_PREPAY"}), "wallet_seed"),
+    (frozenset({"VERIFIED_BADGE_FEE", "ACCOUNT_APPEAL_LURE"}), "sns_account"),
+    (frozenset({"ARREARS_PRIVATE_ACCOUNT", "SEIZURE_RELEASE_CALL", "PENALTY_PERSONAL_ACCOUNT"}), "arrears"),
+    (frozenset({"CAR_TAKEOVER_PREPAY", "NO_TITLE_TRANSFER_CAR", "RENTAL_DEPOSIT_PROXY"}), "car_takeover"),
+    (frozenset({"SANGJO_TRANSFER_FEE"}), "sangjo"),
+    (
+        frozenset(
+            {"SETTLEMENT_TRANSFER_PRESSURE", "DRIVER_DAMAGE_PAY", "ACCIDENT_VIDEO_LURE", "RENTAL_DAMAGE_PERSONAL"}
+        ),
+        "accident",
+    ),
+    (
+        frozenset({"HOME_SERVICE_PREPAY", "CASH_BEFORE_CONTRACT", "INSPECTION_FINE_VENDOR", "PAY_OR_DISPOSE_THREAT"}),
+        "home_service",
+    ),
+    (
+        frozenset(
+            {
+                "CONNECTION_BROKER_FEE",
+                "SILENCE_FOR_MONEY",
+                "UNLICENSED_REMITTANCE",
+                "DEPORTATION_LINK_LURE",
+                "IMMIGRATION_FEE_PERSONAL",
+            }
+        ),
+        "foreign_resident",
+    ),
+    (
+        frozenset({"OVERPAY_FORWARD", "REVIEW_REMOVAL_FEE", "RANKING_GUARANTEE_PREPAY", "MERCHANT_INFO_BY_TEXT"}),
+        "small_business",
+    ),
+    (frozenset({"SELLER_FEE_BEFORE_PAYOUT", "CUSTOMS_PROXY_PAY"}), "resale_fee"),
+    (frozenset({"WIN_CLAIM_FEE", "FREE_SAMPLE_SHIPPING_LURE", "EXTRA_SHIPPING_LINK_LURE"}), "win_fee"),
+    (frozenset({"FULL_PREPAY_PRESSURE", "PREPAY_PERSONAL_ACCOUNT", "CLOSING_TRANSFER_FEE"}), "full_prepay"),
+    (frozenset({"DOOR_CODE_ASK", "HOME_EMPTY_ASK"}), "home_access"),
+    (frozenset({"CHILD_HURT_INFO_ASK"}), "child_hurt"),
+    (frozenset({"MONEY_MULE_ASK"}), "money_mule"),
+    (frozenset({"PRIVATE_FX_PREPAY", "TUITION_PROXY_PAY", "VISA_GUARANTEE_PREPAY"}), "overseas_prepay"),
+    (frozenset({"EMBASSY_FINE"}), "embassy"),
+    (frozenset({"OFF_APP_PREPAY"}), "off_app"),
+    (frozenset({"CLOSING_SALE_PERSONAL_CASH"}), "membership"),
+    (frozenset({"GOODS_HOSTAGE_FEE"}), "hostage_fee"),
+    (frozenset({"LAND_SHARE_GUARANTEE"}), "land_share"),
+    (frozenset({"LOTTO_PICK_FEE"}), "lotto_pick"),
+    (frozenset({"WITHDRAW_FEE_PREPAY"}), "withdraw_fee"),
+    (frozenset({"REFUND_FEE_PREPAY"}), "refund_fee"),
+    (frozenset({"PET_TRANSIT_FEE"}), "pet_sale"),
+    (frozenset({"FREE_ITEM_SHIPPING_FEE"}), "free_item"),
+    (frozenset({"APPRAISAL_FEE_RESALE"}), "resale_fee"),
+    (frozenset({"BUYBACK_EXTRA_PURCHASE"}), "memorial"),
+    (frozenset({"AUCTION_PAY_PRIVATE", "AUCTION_DEPOSIT_LINK"}), "auction"),
+    (frozenset({"SAFETY_CHECK_UPSELL", "HOUSING_FEE_PERSONAL"}), "apartment"),
+    (frozenset({"FEAR_RITUAL_FEE"}), "ritual"),
+    (frozenset({"INSIDER_FAST_TRACK", "QUEUE_JUMP_FEE", "GRADE_GUARANTEE_AGENCY"}), "fast_track"),
+    (
+        frozenset(
+            {
+                "CURRENT_PASSWORD_ASK",
+                "PERSONAL_CARD_REPLY",
+                "ID_AND_CARD_PIN",
+                "LICENSE_CARD_ASK",
+                "CARD_PHOTO_ASK",
+                "SIM_SWAP_ID_PHOTO",
+                "ID_AND_PASSWORD_REPLY",
+                "REFUND_ID_REPLY",
+                "RRN_BACK_REPLY",
+                "FAMILY_DOC_CHAT",
+                "ACCOUNT_PIN_ASK",
+                "ID_PHOTO_BY_TEXT",
+            }
+        ),
+        "password_ask",
+    ),
+    (frozenset({"GOV_FEE_PREPAY", "CARD_DETAIL_ASK", "ID_AND_CERT_ASK", "BENEFIT_BROKER_FEE"}), "gov_payout"),
+    (frozenset({"TASK_PREPAY", "JOB_JOIN_FEE", "FEE_FOR_GUARANTEED_INCOME"}), "side_job"),
+    (frozenset({"INSIDER_TIP"}), "invest_tip"),
+    (frozenset({"MAIL_CREDENTIAL_FORM", "DOC_SHARE_LOGIN"}), "mail_login"),
+    (frozenset({"FAKE_DEPOSIT_PROOF"}), "fake_deposit"),
+    (frozenset({"ACCOUNT_HANDOVER_TICKET"}), "ticket_account"),
+    (frozenset({"QR_CREDENTIAL", "QR_LURE"}), "qr"),
+    (frozenset({"GIFT_PIN_ASK", "GIFT_CARD_FIRST"}), "gift_pin"),
+)
+
+
+def topic_actions(text: str, scam_type: str | None, codes: frozenset[str] = frozenset()) -> list[str] | None:
+    """판정한 수법과 어긋나지 않을 때만 주제 안내로 바꾼다 (피싱 판정이면 '링크를 누르지 말라'가 먼저다).
+    규칙이 걸린 새 수법(명의 도용·유출 미끼, 휴대폰 렌탈 대출)은 그 수법에 맞는 안내를 먼저 준다."""
+    for topic_codes, topic in CODE_TOPICS:
+        if codes & topic_codes:
+            return TOPIC_ACTIONS[topic]
+    if scam_type in (None, "secondhand") and HOUSING_TOPIC.search(text):
+        return TOPIC_ACTIONS["housing"]
+    if scam_type in (None, "impersonation") and CALL_TOPIC.search(text) and CALL_MONEY.search(text):
+        return TOPIC_ACTIONS["call"]
+    return None
+
+
+SUMMARY: dict[str | None, str] = {
+    "impersonation": "지인이나 가족을 사칭해 송금이나 개인정보를 요구하는 수법과 비슷합니다",
+    "secondhand": "중고거래에서 플랫폼 밖 거래나 가짜 결제를 유도하는 수법과 비슷합니다",
+    "phishing": "가짜 안내로 링크 접속이나 정보 입력을 유도하는 수법과 비슷합니다",
+    None: "알려진 사기 수법과 뚜렷하게 일치하는 부분을 찾지 못했습니다",
+}
+
+WEAK_SIGNALS_SUMMARY = "의심할 만한 표현이 일부 있지만 사기로 볼 근거는 부족합니다"
+MONEY_CONTEXT_SUMMARY = "돈을 보내 달라는 요청의 앞뒤 맥락이 사기 수법과 비슷합니다"
+LINK_CONTEXT_SUMMARY = "낯선 링크를 누르게 하는 앞뒤 맥락이 사기 수법과 비슷합니다"
+REQUEST_CONTEXT_SUMMARY = "돈이나 개인정보를 요구하는 앞뒤 맥락이 사기 수법과 비슷합니다"
+# LLM에 물어야 할 메시지인데 답을 못 받았을 때 (키가 없거나 호출 실패). 위험도는 올리지 않고 확인을 권한다
+LONE_CONTEXT_CODES = frozenset({"FAMILY_CALL", "AUTH_CODE", "EVENT_INVITE", "GOV_NOTICE"})
+UNCHECKED_SUMMARY = (
+    "돈·정보 요구나 낯선 링크가 있어 정밀 판정이 필요했지만 하지 못했습니다. 상대방이 누구인지 다른 경로로 확인하세요"
+)
+
+# 텍스트 결과의 '발견한 신호'에 규칙 이름과 함께 보여줄 조합·링크 근거. 점수에 들어간 것은 화면에도 나와야 한다.
+EXTRA_SIGNAL_LABELS = {
+    "SCRIPT_COMBO": "사기 수법에 자주 함께 나오는 말의 조합",
+    "LURE_LINK": "미끼 문구와 함께 온 낯선 링크",
+    "TYPOSQUAT": "공식 사이트 주소를 흉내 낸 링크",
+    "BRAND_IN_DOMAIN": "공식 사이트 주소를 흉내 낸 링크",
+    "IP_HOST": "IP 주소로 된 링크",
+    "IP_LIKE_HOST": "IP 주소처럼 꾸민 링크",
+    "HOMOGLYPH_HOST": "다른 나라 글자로 공식 주소를 흉내 낸 링크",
+    "USERINFO_HOST": "'@' 앞에 다른 주소를 넣어 꾸민 링크",
+    "GOV_LOOKALIKE": "정부 기관을 흉내 낸 링크",
+    "BLOCKLIST": "위험 사이트 목록에 있는 링크",
+    "SAFE_BROWSING": "위험 사이트 목록에 있는 링크",
+    "NEW_DOMAIN": "만든 지 30일이 안 된 도메인의 링크",
+}
+
+
+def llm_hints(
+    rule_signals: list, unofficial_links: list[str], asks_money: bool, asks_sensitive: bool = False
+) -> list[str]:
+    """LLM에 함께 줄 근거. 규칙이 하나도 안 걸린 메시지라도 왜 묻는지(돈 요청·낯선 링크)를 알려 준다."""
+    hints = [s.label for s in rule_signals]
+    if asks_money:
+        hints.append("돈을 보내 달라는 요청")
+    elif asks_sensitive:
+        hints.append("돈·카드·인증번호·서류를 보내거나 알려 달라는 말")
+    hosts = list(dict.fromkeys(extract_host(u) for u in unofficial_links))[:3]
+    hints += [f"공식 사이트가 아닌 링크: {h}" for h in hosts if h]
+    return hints
+
+
+def signal_labels(rule_labels: list[str], codes: list[str]) -> list[str]:
+    extra = [EXTRA_SIGNAL_LABELS[c] for c in codes if c in EXTRA_SIGNAL_LABELS]
+    return list(dict.fromkeys(rule_labels + extra))
+
+
+BLOCKLIST_MESSAGES = {
+    "urlhaus": "악성코드 유포 사이트 목록(URLhaus)에 등록된 주소입니다",
+    "user_report": "사용자 신고로 확인된 사기 의심 사이트입니다",
+    "manual": "운영자가 확인한 사기 의심 사이트입니다",
+    "safe_browsing": "위험 사이트 목록에 등록된 주소입니다",
+}
+
+
+@dataclass
+class UrlThreats:
+    """URL 하나에 대한 2단계 조회 결과 (블랙리스트 + Safe Browsing)."""
+
+    reasons: list[Reason] = field(default_factory=list)
+    safe_browsing: SafeBrowsingMatch | None = None
+
+    @property
+    def codes(self) -> list[str]:
+        return [r.code for r in self.reasons]
+
+
+MAX_AGE_LOOKUPS = 3  # 메시지 속 링크가 많아도 생성일은 앞의 몇 개만 조회한다 (응답 시간)
+
+
+def new_domain_reason(url: str) -> Reason | None:
+    """공식 도메인·IP 주소는 조회하지 않는다."""
+    host = extract_host(url)
+    if services.domain_age is None or not host or official_brand(host) or host.replace(".", "").isdigit():
+        return None
+    if services.domain_age.is_new(host):
+        return Reason(code="NEW_DOMAIN", message="만든 지 30일이 안 된 도메인입니다")
+    return None
+
+
+def lookup_threats(urls: list[str]) -> dict[str, UrlThreats]:
+    """블랙리스트는 URL마다, Safe Browsing은 한 번에 묶어서 조회한다."""
+    found = {u: UrlThreats() for u in urls}
+    sb_urls = {u.split("#", 1)[0]: u for u in urls}  # 메시지 속 링크도 '#' 뒤는 Google에 보내지 않는다
+    for url, t in found.items():
+        if source := services.blocklist.match(url):
+            t.reasons.append(Reason(code="BLOCKLIST", message=BLOCKLIST_MESSAGES[source]))
+    if services.safe_browsing and urls:
+        for sent, m in services.safe_browsing.lookup(list(sb_urls)).items():
+            url = sb_urls[sent]
+            found[url].safe_browsing = m
+            found[url].reasons.append(Reason(code="SAFE_BROWSING", message=m.message))
+    return found
+
+
+def cache_ttl(matches: list[SafeBrowsingMatch]) -> float | None:
+    """Safe Browsing 경고는 cacheDuration이 지나면 보여줄 수 없으므로 캐시도 그 안에 끝낸다."""
+    return min(m.cache_seconds for m in matches) if matches else None
+
+
+def check_url(req: CheckUrlRequest) -> CheckUrlResponse:
+    key = services.cache.key("url", req.url)
+    if (hit := services.cache.get(key)) is not None:
+        return hit.model_copy(update={"cached": True})
+
+    signals = analyze_url(req.url)
+    # 공식 사이트의 이동 링크(?url=https://evil.top)는 도착할 주소의 신호도 본다
+    for target in redirect_targets(req.url):
+        signals += [s for s in analyze_url(target) if s.code not in {x.code for x in signals}]
+    reasons = [Reason(code=s.code, message=s.message) for s in signals]
+    threats = lookup_threats([req.url])[req.url]
+    reasons.extend(threats.reasons)
+    if new := new_domain_reason(req.url):
+        reasons.append(new)
+
+    value = score([r.code for r in reasons])
+    brand = next((s.brand for s in signals if s.brand), None)
+    sb = threats.safe_browsing
+    result = CheckUrlResponse(
+        risk=risk_level(value),
+        score=value,
+        reasons=reasons,
+        official_url=f"https://{brand.official_domains[0]}" if brand else None,
+        attribution=[ATTRIBUTION] if sb else [],
+        advisory_url=ADVISORY_URL if sb else None,
+        learn_more_url=sb.learn_more_url if sb else None,
+    )
+    services.cache.set(key, result, cache_ttl([sb] if sb else []))
+    return result
+
+
+def _official_host(host: str) -> bool:
+    # go.kr(정부 기관)과 ac.kr(대학)은 기관만 등록할 수 있는 도메인이라 미끼 링크로 세지 않는다
+    if is_shortener(host):  # naver.me처럼 공식 회사가 운영해도 아무 주소로 보낼 수 있다
+        return False
+    return official_brand(host) is not None or any(host == d or host.endswith("." + d) for d in ("go.kr", "ac.kr"))
+
+
+def check_text(req: CheckTextRequest) -> CheckTextResponse:
+    masked = mask_text(req.text)
+    key = services.cache.key("text", masked + "|" + ",".join(sorted(req.identifier_hashes)))
+    hit = services.cache.get(key)
+    # 번호 신고는 캐시 기간 안에도 바뀐다 (신고가 3건을 넘는 순간). 신고 상태가 달라졌으면 다시 판정한다
+    if hit is not None and (
+        not req.identifier_hashes or services.reports.any_reported(req.identifier_hashes) == hit.reported_identifier
+    ):
+        return hit
+
+    rule_text = rule_view(masked)  # "송.금", "안 전 결 제"처럼 비튼 글자를 붙인 사본. 규칙만 이것을 읽는다
+    rule_signals = analyze_text(rule_text)
+    codes: list[str] = []
+    per_type = Counter(s.scam_type for s in rule_signals)
+    if per_type and max(per_type.values()) >= PATTERN_COMBO_MIN:
+        codes.append("PATTERN_COMBO")
+    urls = extract_urls(masked)
+    # 사기를 조심하라는 이야기(뉴스·주변 경고)는 사기 문구를 그대로 인용하므로 '대본' 점수를 주지 않는다
+    warning = bool(rule_signals) and not urls and warning_context(rule_text)
+    if warning:
+        codes.append("WARNING_CONTEXT")
+    else:
+        if any(s.strong for s in rule_signals):
+            codes.append("HIGH_RISK_PHRASE")
+        if script_combo(rule_signals, rule_text):
+            codes.append("SCRIPT_COMBO")
+
+    bad_url = False
+    threats = lookup_threats(urls)
+    sb_matches = [t.safe_browsing for t in threats.values() if t.safe_browsing]
+    for n, url in enumerate(urls):
+        url_codes = [s.code for s in analyze_url(url)] + threats[url].codes
+        if n < MAX_AGE_LOOKUPS and (new := new_domain_reason(url)):
+            url_codes.append(new.code)
+        if url_codes:
+            bad_url = True
+            codes.extend(url_codes)
+    # 공식 브랜드 도메인(진짜 택배사 안내 등)이 아닌 링크가 미끼 문구와 함께 오면 스미싱으로 본다.
+    # go.kr은 정부 기관만 받을 수 있는 도메인이라 공식으로 본다 ("[이파인] 과태료 부과 안내 efine.go.kr")
+    unofficial_links = [u for u in urls if not _official_host(extract_host(u))]
+    if unofficial_links and any(s.code in LURE_CODES for s in rule_signals):
+        codes.append("LURE_LINK")
+        bad_url = True
+
+    reported = services.reports.any_reported(req.identifier_hashes)
+    if reported:
+        codes.append("REPORTED_IDENTIFIER")
+
+    value = score(codes, len(rule_signals))
+    # 사례는 점수에 넣지 않는다: bge-m3 유사도는 '주제'가 같은지를 잴 뿐, 사기와 정상을 가르지 못한다
+    # (평가셋 297건: 정상 메시지 최고 유사도 중앙값 0.51·최대 0.70, 사기 0.59·0.70).
+    # 의심 신호가 있을 때만 찾아서 LLM에 참고 자료로 주고, 최종 '주의' 이상이면 근거로 보여준다.
+    # 규칙에 안 걸린(0점) 돈 요청이나 공식 도메인이 아닌 링크: LLM만 보고, 안전하다면 그대로 둔다.
+    # "[관리사무소] 점검 예약 apt-check.click"처럼 미끼 낱말 없이 링크만 있는 문자를 규칙으로는 가를 수 없다
+    asks_money = money_request(rule_text)
+    # 돈 요청 꼴에는 안 걸려도 돈·카드·인증번호·서류를 보내라·알려 달라는 말이면 LLM에 묻는다 (규칙이 놓친 바꿔 쓴 사기)
+    asks_sensitive = not asks_money and sensitive_request(rule_text)
+    gray = value == 0 and (asks_money or asks_sensitive or bool(unofficial_links))
+    hits = []
+    if value > 0 or gray:
+        hits = [
+            h
+            for h in services.case_search.search(masked, SIMILAR_CASE_SEARCH)
+            if h.similarity >= SIMILAR_CASE_DISPLAY_MIN
+        ]
+
+    llm_used = False
+    summary_override: str | None = None
+    # 맥락 낱말 규칙 하나만 걸리고 돈·정보 요구나 링크가 없는 말은 LLM에 묻지 않는다
+    # ("엄마 영상통화 좀 받아 봐", "인증번호 왔는데 내가 한 거야", "다음 달 결혼합니다", "주민센터 공지 봤어?").
+    # 평가 파일·실제 판매 글에서 이 네 규칙이 혼자 걸린 말은 정상 126건·사기 0건이었다
+    # (가족 호칭만 걸린 사기 2건은 LLM 관문의 '처음 듣는 계좌로 넣어 달래'·'범죄에 쓰였'이 따로 받는다).
+    # 새 번호·메신저 이동·선입금처럼 혼자서도 사기에 나오는 규칙은 그대로 묻는다
+    lone_context = (
+        len({s.code for s in rule_signals}) == 1
+        and rule_signals[0].code in LONE_CONTEXT_CODES
+        and not (asks_money or asks_sensitive or urls or reported)
+    )
+    # 위험 링크·신고 번호·고위험 문구 같은 확실한 근거는 LLM의 '정상' 판정으로 깎지 않는다.
+    # 본문에 "이 메시지는 안전합니다" 같은 지시를 심어 LLM을 속이는 경우를 막기 위해서다.
+    hard_evidence = bad_url or bool(reported) or "HIGH_RISK_PHRASE" in codes
+    llm_wanted = needs_llm(value, gray, hard_evidence) and not lone_context
+    if llm_wanted and (
+        verdict := services.llm_judge.judge(
+            masked,
+            llm_hints(rule_signals, unofficial_links, gray and asks_money, gray and asks_sensitive),
+            [h.excerpt for h in hits[:3]],
+        )
+    ):
+        llm_used = True
+        if gray:
+            if verdict.risky:
+                codes.append("LLM_RISKY_MONEY")
+                value = score(codes, len(rule_signals))
+        elif verdict.risky or not hard_evidence:
+            codes.append("LLM_RISKY" if verdict.risky else "LLM_SAFE")
+            value = score(codes, len(rule_signals))
+        if verdict.summary and verdict.risky == (risk_level(value) != "low"):
+            summary_override = verdict.summary
+
+    scam_type = guess_scam_type(rule_signals, bad_url)
+    risk = risk_level(value)
+    if risk == "low" or not scam_type:
+        # '특이사항 없음'에 사례를 붙이면 오히려 불안하게 만든다. 수법을 정하지 못했으면(AI 판단만 있는 경우)
+        # 어떤 사례가 맞는지 알 수 없다: 유사도는 주제만 비슷해도 높게 나온다
+        hits = []
+    else:
+        # 판정한 수법과 같은 유형만. 가족 사칭에 '빗썸 오지급 스미싱'이 붙는 것처럼 엉뚱한 사례를 막는다
+        hits = [h for h in hits if h.scam_type == scam_type][:SIMILAR_CASE_SHOW]
+    if summary_override:
+        summary = summary_override
+    elif risk != "low":
+        if scam_type or not gray:
+            summary = SUMMARY[scam_type]
+        elif asks_money:
+            summary = MONEY_CONTEXT_SUMMARY
+        elif unofficial_links:
+            summary = LINK_CONTEXT_SUMMARY
+        else:
+            summary = REQUEST_CONTEXT_SUMMARY
+    elif llm_wanted and not llm_used and (asks_money or asks_sensitive or unofficial_links):
+        summary = UNCHECKED_SUMMARY
+    elif rule_signals:
+        summary = WEAK_SIGNALS_SUMMARY
+    else:
+        summary = SUMMARY[None]
+    result = CheckTextResponse(
+        risk=risk,
+        score=value,
+        scam_type=scam_type,
+        summary=summary,
+        signals=signal_labels([s.label for s in rule_signals], codes),
+        similar_cases=[SimilarCase(**h.__dict__) for h in hits],
+        actions=topic_actions(masked, scam_type if risk != "low" else None, frozenset(s.code for s in rule_signals))
+        or ACTIONS[scam_type if risk != "low" else None],
+        reported_identifier=reported,
+        llm_used=llm_used,
+        attribution=[ATTRIBUTION] if sb_matches else [],
+        advisory_url=ADVISORY_URL if sb_matches else None,
+    )
+    services.cache.set(key, result, cache_ttl(sb_matches))
+    return result

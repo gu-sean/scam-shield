@@ -1,0 +1,764 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Scam Shield API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/brands": {
+      "get": {
+        "summary": "Brands",
+        "operationId": "brands_v1_brands_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BrandOut"
+                  },
+                  "type": "array",
+                  "title": "Response Brands V1 Brands Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/blocklist/prefixes": {
+      "get": {
+        "summary": "Blocklist Prefixes",
+        "description": "확장이 하루 한 번 받아 간다. 호스트 원문이 아니라 해시 앞부분만 준다.",
+        "operationId": "blocklist_prefixes_v1_blocklist_prefixes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlocklistPrefixes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/check/url": {
+      "post": {
+        "summary": "Check Url",
+        "operationId": "check_url_v1_check_url_post",
+        "parameters": [
+          {
+            "name": "x-install-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 64,
+              "title": "X-Install-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckUrlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckUrlResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/check/text": {
+      "post": {
+        "summary": "Check Text",
+        "operationId": "check_text_v1_check_text_post",
+        "parameters": [
+          {
+            "name": "x-install-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 64,
+              "title": "X-Install-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckTextRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckTextResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/report/identifier": {
+      "post": {
+        "summary": "Report Identifier",
+        "description": "신고 수는 돌려주지 않는다 (어떤 번호가 몇 번 신고됐는지 떠보는 데 쓰이지 않게).\n클라이언트 IP는 Caddy가 넘긴 X-Forwarded-For를 uvicorn --proxy-headers가 풀어 준 값이다.",
+        "operationId": "report_identifier_v1_report_identifier_post",
+        "parameters": [
+          {
+            "name": "x-install-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 64,
+              "title": "X-Install-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentifierReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportReceived"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/feedback": {
+      "post": {
+        "summary": "Feedback",
+        "operationId": "feedback_v1_feedback_post",
+        "parameters": [
+          {
+            "name": "x-install-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 64,
+              "title": "X-Install-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportReceived"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BlocklistPrefixes": {
+        "properties": {
+          "prefix_hex_len": {
+            "type": "integer",
+            "title": "Prefix Hex Len"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Prefixes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prefix_hex_len",
+          "count",
+          "generated_at",
+          "prefixes"
+        ],
+        "title": "BlocklistPrefixes",
+        "description": "확장이 내려받는 위험 호스트 해시 prefix 목록 (호스트 SHA-256 앞 8자리)."
+      },
+      "BrandOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Keywords"
+          },
+          "official_domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Official Domains"
+          },
+          "fuzzy": {
+            "type": "boolean",
+            "title": "Fuzzy",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "keywords",
+          "official_domains"
+        ],
+        "title": "BrandOut"
+      },
+      "CheckTextRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "context": {
+            "type": "string",
+            "enum": [
+              "messenger",
+              "secondhand",
+              "email",
+              "other"
+            ],
+            "title": "Context",
+            "default": "other"
+          },
+          "identifier_hashes": {
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Identifier Hashes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "CheckTextRequest"
+      },
+      "CheckTextResponse": {
+        "properties": {
+          "risk": {
+            "type": "string",
+            "enum": [
+              "low",
+              "caution",
+              "high"
+            ],
+            "title": "Risk"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "scam_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "phishing",
+                  "impersonation",
+                  "secondhand"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scam Type"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "signals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Signals"
+          },
+          "similar_cases": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarCase"
+            },
+            "type": "array",
+            "title": "Similar Cases"
+          },
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Actions"
+          },
+          "reported_identifier": {
+            "type": "boolean",
+            "title": "Reported Identifier",
+            "default": false
+          },
+          "llm_used": {
+            "type": "boolean",
+            "title": "Llm Used",
+            "default": false
+          },
+          "attribution": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Attribution"
+          },
+          "advisory_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advisory Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "risk",
+          "score",
+          "scam_type",
+          "summary",
+          "signals",
+          "similar_cases",
+          "actions"
+        ],
+        "title": "CheckTextResponse"
+      },
+      "CheckUrlRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url"
+          },
+          "local_signals": {
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Local Signals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "CheckUrlRequest"
+      },
+      "CheckUrlResponse": {
+        "properties": {
+          "risk": {
+            "type": "string",
+            "enum": [
+              "low",
+              "caution",
+              "high"
+            ],
+            "title": "Risk"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "official_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Official Url"
+          },
+          "attribution": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Attribution"
+          },
+          "advisory_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advisory Url"
+          },
+          "learn_more_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Learn More Url"
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "risk",
+          "score",
+          "reasons"
+        ],
+        "title": "CheckUrlResponse"
+      },
+      "FeedbackRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "false_positive",
+              "false_negative"
+            ],
+            "title": "Kind"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "url",
+              "text"
+            ],
+            "title": "Target"
+          },
+          "input": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Input"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "target",
+          "input"
+        ],
+        "title": "FeedbackRequest",
+        "description": "검사 결과가 틀렸다는 신고. 서버는 원문을 저장하지 않는다."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "IdentifierReport": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "account",
+              "phone"
+            ],
+            "title": "Kind"
+          },
+          "value_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Value Hash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "value_hash"
+        ],
+        "title": "IdentifierReport",
+        "description": "사기 계좌·전화번호 신고. 원문 대신 숫자만 남긴 SHA-256 해시를 보낸다."
+      },
+      "Reason": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Reason"
+      },
+      "ReportReceived": {
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "title": "Received"
+          }
+        },
+        "type": "object",
+        "required": [
+          "received"
+        ],
+        "title": "ReportReceived"
+      },
+      "SimilarCase": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "similarity": {
+            "type": "number",
+            "title": "Similarity"
+          },
+          "scam_type": {
+            "type": "string",
+            "enum": [
+              "phishing",
+              "impersonation",
+              "secondhand"
+            ],
+            "title": "Scam Type"
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "source",
+          "url",
+          "similarity",
+          "scam_type",
+          "excerpt"
+        ],
+        "title": "SimilarCase"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

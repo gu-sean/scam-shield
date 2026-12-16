@@ -1,0 +1,11 @@
+# 이미지에 필요한 것은 pyproject.toml, uv.lock, app/ 뿐이다. 키·모델·가상환경은 빌드 컨텍스트로도 보내지 않는다.
+.env
+.env.*
+!.env.example
+.venv
+.models
+.pytest_cache
+.ruff_cache
+**/__pycache__
+tests
+eval

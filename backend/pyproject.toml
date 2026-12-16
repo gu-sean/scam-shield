@@ -1,0 +1,40 @@
+[project]
+name = "scam-shield-backend"
+version = "0.1.0"
+description = "사기 탐지 크롬 확장의 분석 API (FastAPI)"
+requires-python = ">=3.13"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "fastapi>=0.165.2",
+    "fastembed>=0.9.1",
+    "httpx>=0.29.0",
+    "psycopg-pool>=3.3.3",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.4",
+    "pypdf>=7.2.0",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# 탐지 규칙 표는 한 줄에 한 규칙이 읽기 쉽다
+"app/detection/text_rules.py" = ["E501"]

@@ -1,0 +1,11 @@
+################################################################
+# abuse.ch URLhaus Database Dump (CSV - recent URLs only)      #
+# Only URLs added in the recent 30 days are included           #
+################################################################
+#
+# id,dateadded,url,url_status,last_online,threat,tags,urlhaus_link,reporter
+"3000001","2026-12-05 10:00:00","http://198.51.100.7:8080/bins/x86","online","2026-12-06 01:00:00","malware_download","elf,mirai","https://urlhaus.abuse.ch/url/3000001/","reporter1"
+"3000002","2026-12-05 11:00:00","https://free-gift-claim.example.net/setup.exe","online","2026-12-06 01:00:00","malware_download","exe","https://urlhaus.abuse.ch/url/3000002/","reporter2"
+"3000003","2026-12-04 09:00:00","https://dead-host.example.org/a.zip","offline","2026-12-04 12:00:00","malware_download","zip","https://urlhaus.abuse.ch/url/3000003/","reporter3"
+"3000004","2026-12-05 12:00:00","https://raw.githubusercontent.com/evil/repo/main/payload.ps1","online","2026-12-06 01:00:00","malware_download","ps1","https://urlhaus.abuse.ch/url/3000004/","reporter4"
+"3000005","2026-12-05 13:00:00","https://blog.naver.com/someone/22334455","online","2026-12-06 01:00:00","malware_download","js","https://urlhaus.abuse.ch/url/3000005/","reporter5"

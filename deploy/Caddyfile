@@ -1,0 +1,10 @@
+# HTTPS 인증서(Let's Encrypt)를 자동으로 받아 API로 넘긴다.
+{$API_DOMAIN} {
+	encode gzip
+	# 요청 본문 상한: 텍스트 검사는 2,000자라 64KB면 충분하다
+	request_body {
+		max_size 64KB
+	}
+	# Caddy는 클라이언트가 보낸 X-Forwarded-For를 버리고 실제 접속 IP로 채워 넘긴다 (trusted_proxies를 두지 않음)
+	reverse_proxy api:8000
+}

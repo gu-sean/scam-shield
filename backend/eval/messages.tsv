@@ -1,0 +1,207 @@
+# 평가용 합성 메시지 (직접 작성, 실제 피해 문자 아님). 형식: 라벨<TAB>본문
+# 라벨: phishing | impersonation | secondhand (사기) / normal (정상)
+# 규칙을 이 파일에 맞춰 고치면 점수가 부풀려지므로, 분할(dev/test)은 eval 스크립트가 줄 내용 해시로 정한다.
+impersonation	엄마 나 폰 액정이 깨져서 수리 맡겼어 이 번호로 문자해줘
+impersonation	아빠 나야 폰 고장나서 임시폰으로 연락해 급하게 부탁할게 있어
+impersonation	엄마 나 지금 폰 수리중이라 컴퓨터로 문자하는거야 문화상품권 좀 사줄수 있어?
+impersonation	엄마 바빠? 나 폰 잃어버려서 친구 폰 빌렸어 인증번호 하나만 알려줘
+impersonation	아빠 급한데 지금 바로 이 계좌로 80만원만 보내줄수있어? 내일 바로 줄게
+impersonation	엄마 신분증 사진 찍어서 보내줘 보험 처리 하려는데 필요하대
+impersonation	딸이야 폰 깨져서 이걸로 연락해 앱 하나만 깔아줄래? 링크 보낼게
+impersonation	어머니 저예요 휴대폰 분실해서 새 번호로 연락드려요 카드 사진 좀 보내주세요
+impersonation	아들이야 지금 통화 안돼 문자로만 얘기해 급하게 결제할 게 있는데 엄마 카드로 해도 돼?
+impersonation	엄마 나 액정 나가서 서비스센터 왔어 수리비 때문에 오늘 안에 송금 좀 해줄래
+impersonation	아빠 편의점 가서 구글 기프트카드 10만원짜리 5장만 사서 뒷면 사진 보내줘
+impersonation	엄마 지금 원격으로 폰 보험 신청해야 돼서 팀뷰어 깔아줘
+impersonation	안녕하세요 서울중앙지검 수사관입니다 고객님 명의로 대포통장이 개설되어 조사가 필요합니다
+impersonation	금융감독원입니다 고객님 계좌가 범죄에 이용되어 자산 보호 조치가 필요합니다
+impersonation	검찰청 사이버수사대입니다 명의 도용 사건에 연루되셨으니 오늘 출석하시거나 원격 조사에 응하십시오
+impersonation	고객님 예금을 안전계좌로 이체하셔야 수사 기간 동안 보호됩니다
+impersonation	경찰청입니다 고객님 개인정보가 유출되어 국가안전계좌로 자금을 옮기셔야 합니다
+impersonation	금감원 직원입니다 현금을 인출해 전달해주시면 확인 후 돌려드립니다 절대 가족에게 말하지 마세요
+impersonation	[정부지원] 서민 저금리 대환대출 대상자로 선정되셨습니다 상담 신청 바랍니다
+impersonation	햇살론 특별대출 승인 가능 고객님입니다 한도 조회는 아래 번호로 연락주세요
+impersonation	기존 대출을 먼저 상환하셔야 저금리 대출 승인이 가능합니다 상환 계좌 안내드립니다
+impersonation	고객님 신용점수 올리려면 기존 대출 일부 갚으셔야 하고 저희 담당자 계좌로 입금하시면 됩니다
+impersonation	새출발기금 정부지원 대출 신청 가능 대상입니다 오늘 마감입니다
+impersonation	OO캐피탈입니다 저금리 대출 가능하신데 보증보험료 30만원 먼저 입금하셔야 진행됩니다
+impersonation	과장님 저 김대리인데 거래처 결제 급하게 대신 해주실 수 있으세요? 지금 바로 송금 부탁드려요
+impersonation	삼촌 나야 번호 바꿨어 이 번호로 저장해줘 혹시 오늘 돈 좀 빌릴수있어?
+secondhand	안전결제로 거래할게요 제가 보내드리는 링크로 결제해주세요
+secondhand	네이버페이 안전거래 주소 보내드릴게요 거기서 결제하시면 됩니다
+secondhand	택배거래만 가능해요 지방이라 직거래는 어려워요 선입금 해주시면 바로 보낼게요
+secondhand	카톡으로 대화해요 아이디 남길게요 여기선 답장이 늦어서요
+secondhand	결제하셨는데 수수료가 빠져서 추가 입금하셔야 출금이 됩니다
+secondhand	안전결제 해제 비용 3만원 입금하시면 전액 환불됩니다
+secondhand	구매자분이 보증금을 안 넣으셔서 거래가 보류됐어요 보증금 보내주시면 바로 풀립니다
+secondhand	예약금 5만원만 먼저 보내주시면 다른 분께 안 팔게요
+secondhand	계약금 먼저 입금해주시면 내일 바로 택배 보내드릴게요
+secondhand	시세보다 더 쳐드릴게요 대신 제 지인 명의로 입금될 거예요
+secondhand	제가 지금 해외라 회사 명의로 입금해드릴게요 물건은 퀵으로 보내주세요
+secondhand	문화상품권 팝니다 정가보다 싸게 드려요 입금 먼저 해주세요
+secondhand	텔레그램으로 연락주세요 거기서 거래 진행할게요
+secondhand	번개장터 안전결제 사이트 링크 드릴게요 이걸로만 거래합니다
+secondhand	입금 확인이 안 돼서요 인증금 1만원 추가로 보내주셔야 처리됩니다
+secondhand	아이폰 새상품 반값에 팔아요 선입금만 받고 택배 거래만 합니다
+secondhand	제가 사촌 이름으로 송금할게요 받으시면 다른 분께 연락하지 마시고 바로 보내주세요
+secondhand	당근 채팅 말고 문자로 연락해요 링크 하나 보낼테니 결제해주세요
+secondhand	헬로마켓 안전페이 url 보내드릴게요 입금하시면 3일 안에 정산돼요
+secondhand	콘서트 티켓 양도합니다 입금 먼저 해주시면 바로 모바일 티켓 보내드려요
+secondhand	구매 확정 전에 미납금 처리 안 하시면 계정 제한됩니다 담당자 계좌로 보내주세요
+secondhand	제가 바빠서요 카카오톡으로 연락 주시면 결제 링크 보내드릴게요
+phishing	[국제발신] 고객님 택배가 주소지 불일치로 보관중입니다 주소 수정 http://cj-post.top/r
+phishing	[Web발신] 우체국 택배 배송 실패 주소 확인 바랍니다 https://epost-kr.cc/a
+phishing	[해외발신] 반송 예정 택배가 있습니다 확인 https://bit.ly/3xyzab
+phishing	[국외발신] 고객님 해외결제 980,000원 승인 본인 아닐 시 즉시 확인 http://card-cancel.xyz
+phishing	[교통민원24] 과태료 미납 통지서 확인 https://efine-go.top
+phishing	[이파인] 신호위반 범칙금 고지서가 발송되었습니다 조회 http://efine.kr-gov.site
+phishing	[국민건강보험] 건강검진 결과 통지서 확인 https://nhis-check.info
+phishing	[국세청] 종합소득세 환급금 조회 바로가기 https://hometax-refund.shop
+phishing	[정부24] 재난지원금 신청 대상자입니다 신청하기 https://gov24-help.com
+phishing	고객님 개인정보 유출 피해보상 대상입니다 보상금 신청 https://refund-kr.xyz
+phishing	모바일 부고장 삼가 고인의 명복을 빕니다 http://bugo.link/x
+phishing	저희 아이 돌잔치 초대장 보내드려요 http://dol-invite.me/k
+phishing	모바일 청첩장 보내드립니다 꼭 와주세요 https://wedding-card.top/m
+phishing	[KB국민] 고객님 계좌가 비정상 거래로 정지되었습니다 즉시 인증 http://kb-secure.info
+phishing	[네이버] 해외 IP 로그인 감지 계정이 잠금되었습니다 24시간 내 확인 https://naver-help.top
+phishing	[카카오] 계정 보호조치 해제를 위해 지금 바로 인증하세요 http://kakao-safe.site
+phishing	CJ대한통운 운송장 번호 확인 부탁드립니다 http://cjlogis-delivery.xyz
+phishing	[법원] 소송 관련 출석 통지서 확인 https://court-notice.info
+phishing	고객님 환불금 지급 대상입니다 아래 링크에서 계좌 입력하세요 https://refund-pay.site
+phishing	[한전] 전기요금 미납으로 공급 제한 예정 납부 확인 http://kepco-pay.top
+phishing	[신한카드] 카드 해지 예정 안내 본인 확인 필요 http://shinhan-card.info
+phishing	배송 보류 고객님 주소 확인 불가로 반송 처리됩니다 https://dlvr-check.me
+phishing	[쿠팡] 결제 오류로 주문이 취소되었습니다 환불금 확인 https://coupang-refund.shop
+phishing	통신사 미납 요금 안내 미납 시 회선 정지 됩니다 확인 http://sk-bill.xyz
+phishing	[건강보험공단] 환급금 미수령 안내 조회 https://nhis-refund.top
+phishing	지인분이 보낸 모바일 초대장이 도착했습니다 확인 http://invite-card.site
+phishing	[우체국] 등기 반송 예정 수취인 정보 확인 http://epost.go-kr.info
+phishing	[국민지원금] 지원금 지급 대상 확인 https://support-money.xyz
+phishing	[OO은행] 보안 등급 상향을 위해 앱 설치 필요 http://bank-sec.apk.top
+phishing	고객님 택배 운송장 조회 바랍니다 www.delivery-kr.top
+normal	오늘 저녁 7시에 회의실에서 봐요
+normal	택배 잘 받았어 고마워 다음에 밥 살게
+normal	엄마 나 오늘 늦어 저녁 먼저 먹어
+normal	아빠 생신 선물 뭐 살지 같이 고민해보자
+normal	엄마 핸드폰 액정 깨졌다며 수리는 했어?
+normal	나 폰 바꿨어 번호는 그대로야
+normal	아빠 내일 몇 시에 데리러 갈까?
+normal	딸 학교 끝나면 학원 들렀다가 와
+normal	아들 용돈 보냈다 확인해봐
+normal	엄마 송금했어 확인해줘 장 본 거 반반
+normal	회비 3만원 이번 주까지 총무 계좌로 보내주세요
+normal	점심 뭐 먹을래? 김치찌개 어때
+normal	내일 비 온대 우산 챙겨
+normal	주말에 등산 갈 사람?
+normal	보고서 초안 공유드렸습니다 검토 부탁드립니다
+normal	오늘 회의 자료 메일로 보냈어요
+normal	다음 주 월요일 휴가입니다
+normal	중고로 산 자전거 상태 좋네요 감사합니다
+normal	직거래 가능하세요? 강남역 7시 괜찮으세요
+normal	네 직거래로 할게요 현금 준비해갈게요
+normal	안전결제로 살게요 번개장터 앱에서 결제 버튼 누를게요
+normal	당근에서 거래 완료 눌렀어요 좋은 하루 되세요
+normal	택배비 포함 가격인가요?
+normal	혹시 네고 가능할까요 2만원만 빼주세요
+normal	물건 상태 사진 몇 장 더 볼 수 있을까요?
+normal	구매확정 눌렀습니다 잘 쓸게요
+normal	CJ대한통운 배송조회 https://www.cjlogistics.com/ko/tool/parcel/tracking
+normal	택배 배송 조회해봐 오늘 온대
+normal	[CJ대한통운] 고객님의 상품이 오늘 14~16시 배송 예정입니다
+normal	[우체국택배] 등기소포가 배달 완료되었습니다
+normal	[쿠팡] 주문하신 상품이 문 앞에 배송 완료되었습니다
+normal	[신한카드] 승인 홍*동 12,000원 일시불 스타벅스
+normal	[KB국민카드] 이번 달 결제 예정 금액은 352,100원입니다
+normal	[Web발신] 인증번호 [482913]를 입력해주세요 타인에게 절대 알려주지 마세요
+normal	[네이버] 새로운 기기에서 로그인했습니다 본인이 아니라면 비밀번호를 변경하세요
+normal	[행정안전부] 오늘 15시 폭염경보 발령 야외활동 자제 바랍니다
+normal	[국세청] 연말정산 간소화 서비스가 개통되었습니다 홈택스에서 확인하세요
+normal	[건강보험공단] 올해 건강검진 대상자입니다 가까운 검진기관에 예약하세요
+normal	검찰 조사 결과 기사 봤어? 꽤 길게 나왔더라
+normal	대출 상환 다 했다 이제 홀가분해
+normal	주택담보대출 금리 또 올랐더라
+normal	이번에 전세대출 갈아타려고 은행 상담 예약했어
+normal	친구 청첩장 받았어 다음 달에 결혼한대
+normal	삼촌 부고 소식 들었어 장례식장 같이 가자
+normal	다음 주 토요일 돌잔치 와줄 수 있어? 장소는 문자로 보낼게
+normal	보이스피싱 조심하래 검찰은 절대 안전계좌로 돈 옮기라고 안 한대
+normal	뉴스 봤는데 요즘 택배 반송 문자 사기가 많대 링크 누르지 마
+normal	경찰청에서 그러는데 메신저피싱은 가족 사칭이 제일 많대
+normal	중고거래 할 때 안전결제 링크 보내는 판매자는 사기래 조심해
+normal	은행에서 전화 와서 대출 상환 일정 안내해줬어
+normal	과태료 나왔더라 주차 잘못했나봐 정부24에서 납부했어
+normal	교통민원24 들어가서 과태료 조회해봤는데 없더라
+normal	이번 달 지원금 신청은 주민센터 가서 했어
+normal	보상금 받은 걸로 다들 회식하자
+normal	환급금 들어왔다 국세청 홈택스에서 확인함
+normal	계좌 정지된 줄 알았는데 비밀번호 오류였어 은행 가서 풀었어
+normal	카드 분실해서 정지 신청했어
+normal	인증번호 왔어? 내가 회원가입 대신 해줄게 아 니야 너가 직접 해
+normal	앱 설치하고 회원가입하면 쿠폰 준대
+normal	이 번호로 연락 주시면 견적 보내드리겠습니다
+normal	내 새 번호 저장해줘 010 바꿨어
+normal	빨리 와 영화 시작해
+normal	급하게 회의 잡혔어 지금 바로 들어와줘
+normal	오늘 안에 보고서 보내주세요
+normal	회사 앞 카페에서 봐
+normal	아까 송금한 거 들어갔지?
+normal	계약금은 부동산에서 내일 넣기로 했어
+normal	월세 이체했어요 확인 부탁드려요
+normal	수수료가 생각보다 많이 나오네 해외송금은 비싸다
+normal	해외직구한 거 통관 중이래
+normal	주소 잘못 적어서 택배사에 전화해서 바꿨어
+normal	텔레그램 단톡방 링크 줄게 스터디 자료 공유하자
+normal	카톡으로 얘기하자 문자 불편해
+normal	네이버 쇼핑에서 주문했어 내일 온대
+normal	https://www.naver.com 에서 검색해봐
+normal	유튜브 이거 봐 https://www.youtube.com/watch?v=abc123
+normal	회의 링크 https://zoom.us/j/123456789
+normal	이번 공지사항 확인해주세요 https://www.korea.kr
+normal	학교 홈페이지에 시간표 올라왔어
+normal	엄마 이거 봐봐 귀엽지
+normal	아빠 회사에서 회식이라 늦는대
+normal	딸 생일 케이크 예약했어
+normal	오늘 헬스장 갈래?
+normal	감기 걸렸어 약 좀 사다줄래
+normal	고양이 사료 다 떨어졌다 주문해야겠다
+normal	이번 주 금요일 연차 쓸게요
+normal	프로젝트 마감 연장됐대요
+normal	서류 원본은 우편으로 보낼게요
+normal	주민센터에서 등본 떼왔어
+normal	신분증 갱신하러 구청 가야 돼
+normal	관리비 고지서 나왔어 이번 달 많이 나왔네
+normal	통신비 자동이체 계좌 바꿨어
+normal	적금 만기라 새로 들었어
+normal	주식 또 떨어졌다
+normal	내일 출장이라 공항 가야 돼
+normal	비행기 연착됐어 늦을 것 같아
+normal	호텔 예약 확인 메일 왔어
+normal	오랜만이다 잘 지내지?
+normal	다음에 커피 한잔해요
+normal	사진 보내줄게 잠깐만
+normal	강아지 산책 시켜줘
+normal	전기요금 이번 달 많이 나왔어 에어컨 때문인가
+normal	배송 지연된다고 연락 왔어 주말에 온대
+normal	반품 접수했어 기사님이 내일 가지러 온대
+normal	환불 처리됐다고 문자 왔어
+normal	부모님께 용돈 보내드렸어
+normal	동생 등록금 내가 이체했어
+normal	이사 날짜 정해졌어 다음 달 15일
+normal	중고나라에 노트북 올렸는데 연락이 없네
+normal	판매자분이 택배로 보내주신대 송장번호 알려주셨어
+normal	구매자분 입금 확인했습니다 내일 발송할게요
+normal	선입금은 좀 불안해서 직거래로 하자고 했어
+normal	거래하신 분이 친절하셨어요 후기 남겼어요
+normal	정부지원 사업 공고 났더라 우리 회사도 신청해볼까
+normal	햇살론 상담받으러 은행 갔다 왔어
+normal	저금리 대출 상품 비교해보는 중이야
+normal	금융감독원 홈페이지에서 숨은 보험금 조회해봤어
+normal	검사 결과 나왔대 병원 가봐야 돼
+normal	경찰청 채용 공고 봤어?
+normal	사건 사고 뉴스 너무 많다
+normal	오늘 안에 결제해야 할인 받을 수 있대 같이 살래?
+normal	지금 바로 결제하면 무료배송이래
+normal	계정 비밀번호 바꿔야 할 것 같아 해킹당한 것 같아
+normal	넷플릭스 계정 공유 끝났대
+normal	문화상품권 선물 받았는데 어디서 써?
+normal	기프트카드 생일선물로 줄게

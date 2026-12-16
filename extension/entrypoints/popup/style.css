@@ -1,0 +1,553 @@
+/* 색·모서리는 lib/theme.ts의 --ss-* 값을 쓴다. 글자 크기는 모두 em이라 큰 글씨는 바탕 크기만 키운다 */
+body {
+  margin: 0;
+  width: 360px;
+  font: 14px/1.55 var(--ss-font);
+  color: var(--ss-text);
+  background: var(--ss-bg-subtle);
+  color-scheme: light dark;
+}
+
+body.large {
+  width: 440px;
+  font-size: 18px;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ss-focus);
+  outline-offset: 2px;
+}
+
+/* 머리 */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 4px;
+}
+
+.top h1 {
+  font-size: 1.07em;
+  line-height: 1.2;
+}
+
+.top p {
+  font-size: 0.86em;
+  color: var(--ss-text-muted);
+}
+
+/* 자동 검사 상태: 켜져 있는지 팝업을 열자마자 알 수 있게 */
+.status {
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status.on {
+  background: var(--ss-low-bg);
+  color: var(--ss-low);
+}
+
+.status.off {
+  background: var(--ss-bg);
+  color: var(--ss-text-muted);
+  border: 1px solid var(--ss-border);
+}
+
+/* 입력 카드 */
+.card,
+.panel {
+  background: var(--ss-surface);
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+}
+
+.field-label {
+  font-weight: 600;
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 6.5em;
+  font: inherit;
+  color: inherit;
+  background: var(--ss-bg);
+  padding: 8px 10px;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-sm);
+  resize: vertical;
+}
+
+textarea:focus {
+  border-color: var(--ss-brand);
+  outline: 2px solid color-mix(in srgb, var(--ss-brand) 30%, transparent);
+  outline-offset: 0;
+}
+
+textarea::placeholder {
+  color: var(--ss-text-muted);
+}
+
+.field-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8em;
+  color: var(--ss-text-muted);
+}
+
+.meta-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meta-right button.link {
+  padding: 0;
+  font-size: 1em;
+}
+
+.field-meta .over {
+  color: var(--ss-caution);
+  font-weight: 600;
+}
+
+.kbd-hint {
+  text-align: center;
+  font-size: 0.78em;
+  color: var(--ss-text-muted);
+}
+
+/* 버튼 */
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button.primary {
+  margin-top: 4px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-brand);
+  color: var(--ss-on-brand);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--ss-brand-hover);
+}
+
+button.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.spinner {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+button.primary:disabled {
+  background: var(--ss-border);
+  color: var(--ss-text-muted);
+  cursor: default;
+}
+
+button.ghost {
+  padding: 6px 10px;
+  border: 1px solid var(--ss-border);
+  border-radius: 999px;
+  background: var(--ss-surface);
+  color: var(--ss-text);
+  font-size: 0.86em;
+}
+
+button.ghost:hover:not(:disabled) {
+  border-color: var(--ss-text-muted);
+}
+
+button.ghost:disabled {
+  color: var(--ss-text-muted);
+  cursor: default;
+}
+
+button.link {
+  flex: none;
+  white-space: nowrap;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--ss-brand);
+  font-size: 0.86em;
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
+a {
+  color: var(--ss-brand);
+}
+
+.error {
+  padding: 10px 12px;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-high-bg);
+  color: var(--ss-high);
+}
+
+.hint,
+.note {
+  font-size: 0.8em;
+  color: var(--ss-text-muted);
+}
+
+/* 결과 카드: 위험도별 색은 --tone 하나로 바꾼다 */
+.result {
+  --tone: var(--ss-low);
+  --tone-accent: var(--ss-low-accent);
+  --tone-bg: var(--ss-low-bg);
+  --tone-line: var(--ss-low-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  background: var(--ss-surface);
+  border: 1px solid var(--tone-line);
+  border-top: 4px solid var(--tone-accent);
+  border-radius: var(--ss-radius);
+}
+
+.result.caution {
+  --tone: var(--ss-caution);
+  --tone-accent: var(--ss-caution-accent);
+  --tone-bg: var(--ss-caution-bg);
+  --tone-line: var(--ss-caution-line);
+}
+
+.result.high {
+  --tone: var(--ss-high);
+  --tone-accent: var(--ss-high-accent);
+  --tone-bg: var(--ss-high-bg);
+  --tone-line: var(--ss-high-line);
+}
+
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tone);
+}
+
+.verdict-icon {
+  display: inline-flex;
+  font-size: 1.45em;
+}
+
+.verdict strong {
+  font-size: 1.21em;
+}
+
+.verdict .score {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.meter {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--tone-bg);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tone-accent);
+}
+
+.summary {
+  font-weight: 500;
+}
+
+.flag {
+  padding: 6px 10px;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-high-bg);
+  color: var(--ss-high);
+  font-weight: 600;
+  font-size: 0.93em;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--tone-bg);
+  color: var(--tone);
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+.result h3 {
+  margin-top: 4px;
+  font-size: 0.93em;
+}
+
+.actions {
+  margin: 0;
+  padding-left: 1.3em;
+}
+
+.actions li + li {
+  margin-top: 3px;
+}
+
+.cases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cases li {
+  padding: 8px 10px;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-bg-subtle);
+}
+
+.cases li + li {
+  margin-top: 6px;
+}
+
+.cases a {
+  font-weight: 600;
+}
+
+.cases .excerpt {
+  margin-top: 2px;
+  font-size: 0.86em;
+}
+
+.reports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ss-border);
+}
+
+/* 접는 칸 (기록, 믿는 사이트), 설정 */
+.panel {
+  padding: 4px 12px;
+}
+
+.panel summary {
+  padding: 8px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.count {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ss-bg-subtle);
+  color: var(--ss-text-muted);
+  font-size: 0.8em;
+  text-align: center;
+}
+
+.panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--ss-border);
+}
+
+.allowlist li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  border-top: 1px solid var(--ss-border);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history time {
+  color: var(--ss-text-muted);
+  font-size: 0.8em;
+  white-space: nowrap;
+}
+
+.panel-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 8px;
+  border-top: 1px solid var(--ss-border);
+}
+
+.allowlist .note {
+  padding: 4px 0 8px;
+}
+
+.badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge.high {
+  background: var(--ss-high-bg);
+  color: var(--ss-high);
+}
+
+.badge.caution {
+  background: var(--ss-caution-bg);
+  color: var(--ss-caution);
+}
+
+.badge.low {
+  background: var(--ss-low-bg);
+  color: var(--ss-low);
+}
+
+.settings {
+  padding: 10px 12px;
+}
+
+.settings h2 {
+  font-size: 0.93em;
+  margin-bottom: 2px;
+}
+
+/* 켜고 끄는 스위치: 실제 체크박스를 그대로 쓰고 모양만 바꾼다 (키보드·화면 읽기 그대로) */
+.switch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.switch input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 2.6em;
+  height: 1.5em;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--ss-border);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch input::after {
+  content: '';
+  position: absolute;
+  top: 0.2em;
+  left: 0.2em;
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+
+.switch input:checked {
+  background: var(--ss-brand);
+}
+
+.switch input:checked::after {
+  transform: translateX(1.1em);
+}
+
+footer {
+  padding: 0 4px 2px;
+  font-size: 0.78em;
+  color: var(--ss-text-muted);
+}
+
+footer p + p {
+  margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+
+  .spinner {
+    animation-duration: 2s;
+  }
+}
