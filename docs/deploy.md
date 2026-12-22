@@ -22,6 +22,11 @@
 - 유사 사례 검색(bge-m3)을 끕니다(`CASE_SEARCH=false`). 판정은 같고, "비슷한 실제 사례"와 LLM 참고 사례만 빠집니다.
 - 사례 수집 작업은 건너뜁니다.
 - 컨테이너 메모리 상한: DB 256MB, API 400MB, Caddy 64MB. Postgres 설정도 줄입니다.
+- 자체 분류 모델(KcELECTRA-base int8, 약 110MB)은 켠 채로 둡니다. 모델을 읽은 API는 약 245MB, VM 남은 메모리 약 420MB (2026-12-18 측정).
+- `model.onnx`는 저장소에 없고 `deploy/upload.ps1`이 복사합니다. 모델 파일은 아직 따로 보관하지 않으므로, 개발 PC의 `backend/app/models/scam_clf/`와 `backend/ml/data/`를 잃지 않게 해 둡니다 (다시 만들려면 CPU로 약 3시간).
+- 모델이 서버 것과 다르면 `upload.ps1`이 먼저 `deploy/check_model.ps1`로 VM 컨테이너 안 확률을 개발 PC와 비교하고, 다르면 올리지 않습니다.
+- 자체 모델은 한 번에 하나만 돌고, 2초 넘게 기다리면 그 요청은 규칙으로만 판정합니다(결과는 캐시하지 않음).
+- 상태 점검: `deploy/crontab`의 10분마다 `jobs.sh status` → `deploy/logs/status.log`. API 350MB·VM 남은 메모리 150MB·응답 2초를 넘으면 '경고'가 붙습니다.
 
 로컬에서 잰 값 (위험 URL 약 11.8만 건, 규칙·DB 경로만):
 
@@ -50,7 +55,7 @@
    scp -i $HOME\.ssh\oracle-scam-shield deploy\.env ubuntu@<VM IP>:~/scam-shield/deploy/.env
    ```
 
-3. **코드 올리고 실행**: `deploy/upload.ps1`이 서버에 필요한 파일만 묶어(키·가상환경·모델·확장·평가 데이터 제외) VM에 풀고 다시 빌드해 띄웁니다. 처음 뜰 때 `db/schema.sql`이 적용됩니다. 코드를 고칠 때마다 다시 실행합니다. PowerShell에서 실행합니다(Git Bash의 tar로는 묶이지 않음).
+3. **코드 올리고 실행**: `deploy/upload.ps1`이 서버에 필요한 파일만 묶어(키·가상환경·모델·확장·평가 데이터 제외) VM에 풀고 다시 빌드해 띄웁니다. 띄우기 전에 `db/schema.sql`을 DB에 적용합니다(이미 있는 표와 데이터는 그대로 두고 새 표·열만 더함). 코드를 고칠 때마다 다시 실행합니다. PowerShell에서 실행합니다(Git Bash의 tar로는 묶이지 않음).
 
    ```powershell
    .\deploy\upload.ps1 -Server ubuntu@<VM IP> -Key $HOME\.ssh\oracle-scam-shield
@@ -89,6 +94,7 @@
 
 - **이미지**: `.dockerignore`로 `.env`, `.venv`, `.models`를 빼고, 루트가 아닌 사용자(uid 10001)로 실행합니다.
 - **요청량 제한**: 설치 ID마다 분당 20회·하루 300회, 접속 IP마다 분당 120회·하루 3,000회. 설치 ID는 지어낼 수 있어서 IP 한도를 함께 겁니다. 기록은 메모리에만 있고 하루 넘게 요청이 없던 키는 지웁니다.
+- **보안 헤더**: Caddy가 HSTS(1년), `nosniff`, `no-referrer`를 붙이고 `Server` 헤더를 숨깁니다. `jobs.sh up`이 Caddy를 다시 띄워 바뀐 `Caddyfile`을 읽힙니다.
 - **접속 IP**: Caddy가 클라이언트가 보낸 `X-Forwarded-For`를 버리고 실제 접속 IP로 채워 넘깁니다.
 - **본문 크기**: 64KB까지. Caddy(`request_body max_size`)와 API(`max_body_size`) 두 곳에서 막아 413을 돌려줍니다.
 - **API 문서**: 운영은 `ENV=production`이라 `/docs`, `/openapi.json`이 닫혀 있습니다. 명세는 [openapi.json](openapi.json)으로 내보내 둡니다. API를 바꾸면 `uv run python -m app.jobs.export_openapi`로 다시 만들고, 어긋나면 테스트가 실패합니다.

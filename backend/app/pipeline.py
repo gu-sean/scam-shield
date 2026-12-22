@@ -1,13 +1,23 @@
 """탐지 파이프라인: 규칙 → DB·RAG → (애매할 때만) LLM."""
 
+import logging
 import re
+import threading
+import time
 from collections import Counter
 from dataclasses import dataclass, field
 
 from app import services
+from app.classifier import (
+    CLASSIFIER_THRESHOLD,
+    CLASSIFIER_WIDE_THRESHOLD,
+    LONG_TEXT_THRESHOLD,
+    SPAM_THRESHOLD,
+    Analysis,
+)
 from app.detection.domain import analyze_url, extract_host, is_shortener, official_brand, redirect_targets
 from app.detection.masking import mask_text
-from app.detection.scoring import PATTERN_COMBO_MIN, needs_llm, risk_level, score
+from app.detection.scoring import PATTERN_COMBO_MIN, WEIGHTS, needs_llm, risk_level, score
 from app.detection.text_rules import (
     LURE_CODES,
     analyze_text,
@@ -19,15 +29,45 @@ from app.detection.text_rules import (
     sensitive_request,
     warning_context,
 )
+from app.llm import SCHEMA, SYSTEM_PROMPT, LlmVerdict, build_prompt
 from app.safe_browsing import ADVISORY_URL, ATTRIBUTION, SafeBrowsingMatch
 from app.schemas import (
     CheckTextRequest,
     CheckTextResponse,
     CheckUrlRequest,
     CheckUrlResponse,
+    LlmRequest,
     Reason,
     SimilarCase,
 )
+from app.sightings import Checker
+
+log = logging.getLogger(__name__)
+
+# 자체 모델은 한 번에 하나만 돈다 (CPU 2개 VM: 긴 대화 하나에 약 1초). 자리가 날 때까지 이만큼만 기다리고,
+# 넘으면 모델 없이 규칙으로만 판정한다. 그 결과는 캐시하지 않는다 (한가할 때 다시 오면 모델까지 봄)
+MODEL_WAIT_SECONDS = 2.0
+_model_slot = threading.Semaphore(1)
+
+
+def model_analysis(masked: str) -> Analysis | None:
+    """모델 판정(사기·스팸 확률, 문장 벡터). 모델이 바쁘거나 실패하면 None (판정에 쓰지 않음)"""
+    if not _model_slot.acquire(timeout=MODEL_WAIT_SECONDS):
+        log.warning("분류 모델 대기 %.0f초 초과: 규칙만으로 판정", MODEL_WAIT_SECONDS)
+        return None
+    try:
+        started = time.perf_counter()
+        clf = services.classifier
+        prob = clf.analyze(masked) if hasattr(clf, "analyze") else Analysis(clf.scam_probability(masked))
+        if (spent := time.perf_counter() - started) > 1.5:
+            log.info("분류 모델 %.1f초 (글 %d자)", spent, len(masked))
+        return prob
+    except Exception as e:  # 모델 오류로 검사 전체가 실패하지 않게
+        log.warning("분류 모델 오류: %s", type(e).__name__)
+        return None
+    finally:
+        _model_slot.release()
+
 
 # bge-m3 코사인 유사도가 이 이상인 사례만 보여주거나 LLM에 넘긴다 (정상 메시지 중앙값 0.51 바로 위).
 SIMILAR_CASE_DISPLAY_MIN = 0.53
@@ -49,7 +89,7 @@ ACTIONS: dict[str | None, list[str]] = {
         "링크를 누르지 말고 공식 앱이나 공식 사이트로 직접 접속하세요",
         "이미 입력했다면 비밀번호를 바꾸고 해당 기관에 알리세요",
     ],
-    None: ["의심되면 보내는 사람에게 다른 경로로 사실 여부를 확인하세요"],
+    None: ["보낸 사람에게 평소 쓰던 연락처로 직접 사실인지 확인하세요"],
 }
 
 # 주제별 행동 안내. 규칙이 처음 보는 문장을 잘 못 잡는 두 분야(집 계약·받은 전화)는 위험도가 '낮음'이어도
@@ -400,6 +440,7 @@ SUMMARY: dict[str | None, str] = {
 }
 
 WEAK_SIGNALS_SUMMARY = "의심할 만한 표현이 일부 있지만 사기로 볼 근거는 부족합니다"
+SEEN_SUMMARY = "최근 여러 사람이 받은 의심 메시지에 나온 번호나 계좌가 들어 있습니다. 상대방을 먼저 확인하세요"
 MONEY_CONTEXT_SUMMARY = "돈을 보내 달라는 요청의 앞뒤 맥락이 사기 수법과 비슷합니다"
 LINK_CONTEXT_SUMMARY = "낯선 링크를 누르게 하는 앞뒤 맥락이 사기 수법과 비슷합니다"
 REQUEST_CONTEXT_SUMMARY = "돈이나 개인정보를 요구하는 앞뒤 맥락이 사기 수법과 비슷합니다"
@@ -423,7 +464,28 @@ EXTRA_SIGNAL_LABELS = {
     "BLOCKLIST": "위험 사이트 목록에 있는 링크",
     "SAFE_BROWSING": "위험 사이트 목록에 있는 링크",
     "NEW_DOMAIN": "만든 지 30일이 안 된 도메인의 링크",
+    "NEW_CERT": "보안 인증서를 처음 받은 지 30일이 안 된 링크",
+    "IDENTIFIER_SEEN_RISKY": "최근 여러 사람의 의심 메시지에 나온 번호·계좌",
+    "MODEL_RISKY": "자체 AI 모델: 사기 문장과 비슷함",
+    "MODEL_RISKY_MONEY": "자체 AI 모델: 사기 문장과 비슷함",
 }
+
+
+SPAM_SUMMARY = "도박·성인·불법 대출 같은 광고(스팸) 문자와 비슷합니다"
+SPAM_SIGNAL = "자체 AI 모델: 광고·스팸 문자와 비슷함"
+SPAM_ACTIONS = [
+    "링크를 누르거나 적힌 연락처로 연락하지 마세요",
+    "휴대폰의 스팸 신고·차단 기능을 쓰고, 불법 광고는 불법스팸대응센터(국번 없이 118)에 신고할 수 있습니다",
+]
+# 모르는 사람이 먼저 말을 거는 첫 단계 (아직 돈·링크 얘기 없음). 위험도는 그대로 두고 다음에 볼 것을 알려 준다
+APPROACH_TOPIC = re.compile(
+    r"(번호|연락처|카톡).{0,8}(잘못|바뀌|새로|저장)|잘못\s?(보냈|온|왔|연락)|혹시\s?.{1,12}(씨|님|분)\s?(맞으|맞나|아니)"
+    r"|프로필\s?(보고|사진)|(제가|저)\s?누군지|저\s?기억\s?(하시|나세|나요)|우연히\s?(번호|연락)"
+)
+APPROACH_ACTIONS = [
+    "아직 사기라고 볼 근거는 없지만, 모르는 사람이 먼저 말을 거는 것은 투자·로맨스 사기의 첫 단계일 수 있습니다",
+    "대화 중에 돈·투자·링크·앱 설치·인증번호 이야기가 나오면 그 대화를 붙여넣어 다시 검사하세요",
+]
 
 
 def llm_hints(
@@ -473,9 +535,42 @@ def new_domain_reason(url: str) -> Reason | None:
     host = extract_host(url)
     if services.domain_age is None or not host or official_brand(host) or host.replace(".", "").isdigit():
         return None
-    if services.domain_age.is_new(host):
+    registered = services.domain_age.registered_at(host)  # 실패하면 몇 초 걸리므로 한 번만 묻는다
+    if services.domain_age.is_recent(registered):
         return Reason(code="NEW_DOMAIN", message="만든 지 30일이 안 된 도메인입니다")
+    # 생성일을 아는 오래된 도메인은 인증서를 묻지 않는다 (등록일이 더 정확하다)
+    if services.cert_age is None or registered is not None:
+        return None
+    if services.cert_age.is_new(host):
+        return Reason(code="NEW_CERT", message="보안 인증서를 처음 받은 지 30일이 안 된 사이트입니다")
     return None
+
+
+PENDING_TTL = 60  # 인증서 조회가 아직 안 끝난 판정은 1분만 둔다 (다음 검사에서 결과를 반영)
+
+# 확장이 페이지를 보고 보내는 신호. 여기 없는 코드는 무시한다 (주소 신호는 서버가 직접 다시 계산)
+PAGE_SIGNALS = {
+    "PAGE_BRAND_MISMATCH": "유명 기관·회사의 로그인 화면처럼 보이지만 공식 주소가 아닙니다",
+    "PAGE_COPIES_BRAND": "유명 기관·회사의 공식 화면을 베낀 것처럼 보입니다",
+    "ASKS_ALL_SECRETS": "보안카드 번호를 통째로 입력하라고 합니다. 진짜 은행은 이렇게 묻지 않습니다",
+    "FORM_POSTS_ELSEWHERE": "입력한 비밀번호가 다른 사이트로 전송됩니다",
+    "BRAND_IN_PATH": "주소 뒤쪽에 유명 기관·회사 이름을 넣은 로그인 화면입니다",
+}
+
+
+def page_reasons(req: CheckUrlRequest) -> list[Reason]:
+    """확장이 페이지 안에서 본 신호. 공식 사이트에서는 받지 않는다."""
+    if _official_host(extract_host(req.url)):
+        return []
+    sent = set(req.local_signals)
+    return [Reason(code=c, message=m) for c, m in PAGE_SIGNALS.items() if c in sent]
+
+
+def result_ttl(matches: list[SafeBrowsingMatch], urls: list[str]) -> float | None:
+    ttl = cache_ttl(matches)
+    if services.cert_age and any(services.cert_age.pending(extract_host(u)) for u in urls):
+        return min(ttl, PENDING_TTL) if ttl is not None else PENDING_TTL
+    return ttl
 
 
 def lookup_threats(urls: list[str]) -> dict[str, UrlThreats]:
@@ -499,7 +594,9 @@ def cache_ttl(matches: list[SafeBrowsingMatch]) -> float | None:
 
 
 def check_url(req: CheckUrlRequest) -> CheckUrlResponse:
-    key = services.cache.key("url", req.url)
+    page = page_reasons(req)
+    # 페이지 신호는 보낸 사람이 본 것이다. 신호가 없는 다른 사람의 결과와 섞이지 않게 캐시를 나눈다
+    key = services.cache.key("url", "|".join([req.url, *(r.code for r in page)]))
     if (hit := services.cache.get(key)) is not None:
         return hit.model_copy(update={"cached": True})
 
@@ -510,6 +607,7 @@ def check_url(req: CheckUrlRequest) -> CheckUrlResponse:
     reasons = [Reason(code=s.code, message=s.message) for s in signals]
     threats = lookup_threats([req.url])[req.url]
     reasons.extend(threats.reasons)
+    reasons.extend(page)
     if new := new_domain_reason(req.url):
         reasons.append(new)
 
@@ -525,7 +623,7 @@ def check_url(req: CheckUrlRequest) -> CheckUrlResponse:
         advisory_url=ADVISORY_URL if sb else None,
         learn_more_url=sb.learn_more_url if sb else None,
     )
-    services.cache.set(key, result, cache_ttl([sb] if sb else []))
+    services.cache.set(key, result, result_ttl([sb] if sb else [], [req.url]))
     return result
 
 
@@ -536,10 +634,28 @@ def _official_host(host: str) -> bool:
     return official_brand(host) is not None or any(host == d or host.endswith("." + d) for d in ("go.kr", "ac.kr"))
 
 
-def check_text(req: CheckTextRequest) -> CheckTextResponse:
+def check_text(req: CheckTextRequest, checker: Checker | None = None) -> CheckTextResponse:
+    """판정하고, 글 내용만으로 '주의' 이상이면 그 안의 번호를 집계에 남긴다 (checker가 없는 평가 작업은 빼고)."""
+    seen = services.sightings.any_seen(req.identifier_hashes)
+    result = _check_text(req, seen)
+    # 사용자 LLM 판정이 붙은 결과는 보낸 쪽이 꾸밀 수 있으므로 세지 않는다
+    if checker and req.identifier_hashes and req.llm_verdict is None:
+        by_number = (WEIGHTS["IDENTIFIER_SEEN_RISKY"] if seen else 0) + (
+            WEIGHTS["REPORTED_IDENTIFIER"] if result.reported_identifier else 0
+        )
+        if risk_level(result.score - by_number) != "low":
+            services.sightings.record(req.identifier_hashes, checker)
+    return result
+
+
+def _check_text(req: CheckTextRequest, seen: bool) -> CheckTextResponse:
     masked = mask_text(req.text)
-    key = services.cache.key("text", masked + "|" + ",".join(sorted(req.identifier_hashes)))
-    hit = services.cache.get(key)
+    key = services.cache.key(
+        "text", "|".join([masked, ",".join(sorted(req.identifier_hashes)), "seen" if seen else ""])
+    )
+    # 사용자 LLM의 판정이 붙은 요청은 그 사람만의 결과다: 캐시를 읽지도 쓰지도 않는다
+    client_verdict = req.llm_verdict
+    hit = services.cache.get(key) if client_verdict is None else None
     # 번호 신고는 캐시 기간 안에도 바뀐다 (신고가 3건을 넘는 순간). 신고 상태가 달라졌으면 다시 판정한다
     if hit is not None and (
         not req.identifier_hashes or services.reports.any_reported(req.identifier_hashes) == hit.reported_identifier
@@ -583,6 +699,8 @@ def check_text(req: CheckTextRequest) -> CheckTextResponse:
     reported = services.reports.any_reported(req.identifier_hashes)
     if reported:
         codes.append("REPORTED_IDENTIFIER")
+    if seen:
+        codes.append("IDENTIFIER_SEEN_RISKY")
 
     value = score(codes, len(rule_signals))
     # 사례는 점수에 넣지 않는다: bge-m3 유사도는 '주제'가 같은지를 잴 뿐, 사기와 정상을 가르지 못한다
@@ -612,21 +730,72 @@ def check_text(req: CheckTextRequest) -> CheckTextResponse:
     lone_context = (
         len({s.code for s in rule_signals}) == 1
         and rule_signals[0].code in LONE_CONTEXT_CODES
-        and not (asks_money or asks_sensitive or urls or reported)
+        and not (asks_money or asks_sensitive or urls or reported or seen)
     )
     # 위험 링크·신고 번호·고위험 문구 같은 확실한 근거는 LLM의 '정상' 판정으로 깎지 않는다.
     # 본문에 "이 메시지는 안전합니다" 같은 지시를 심어 LLM을 속이는 경우를 막기 위해서다.
     hard_evidence = bad_url or bool(reported) or "HIGH_RISK_PHRASE" in codes
     llm_wanted = needs_llm(value, gray, hard_evidence) and not lone_context
-    if llm_wanted and (
-        verdict := services.llm_judge.judge(
-            masked,
-            llm_hints(rule_signals, unofficial_links, gray and asks_money, gray and asks_sensitive),
-            [h.excerpt for h in hits[:3]],
-        )
-    ):
+    # (설정 SCAM_CLASSIFIER_WIDE일 때) 규칙이 못 본 메시지(0점이거나 맥락 규칙 하나만 걸림)라도
+    # 자체 모델이 강하게 사기로 보면 돈 요청 메시지처럼 다룬다:
+    # 사용자 LLM 키가 있으면 LLM에 묻고(그 판정이 우선), 없으면 모델 판정으로 '주의'까지만 올린다.
+    # 규칙의 돈 요청 꼴은 바꿔 쓴 말("숙소비만 보내 주시면", "차액 돌려주셔야", "카톡으로 넘어와서")을 놓치기 쉽다
+    model_prob: float | None = None
+    model: Analysis | None = None
+    model_skipped = False  # 모델을 불러야 했는데 바쁘거나 실패함
+    model_flagged = False
+    wide = services.classifier_wide and services.classifier is not None
+    # 긴 대화는 줄마다 보고 가장 높은 값을 쓰므로 우연히 높은 줄이 나오기 쉽다: 문턱을 올린다
+    windowed = services.classifier is not None and getattr(services.classifier, "is_windowed", bool)(masked)
+    gray_th = max(CLASSIFIER_THRESHOLD, LONG_TEXT_THRESHOLD) if windowed else CLASSIFIER_THRESHOLD
+    wide_th = max(CLASSIFIER_WIDE_THRESHOLD, LONG_TEXT_THRESHOLD) if windowed else CLASSIFIER_WIDE_THRESHOLD
+    if wide and not llm_wanted and (value == 0 or lone_context) and not hard_evidence:
+        model = model_analysis(masked)
+        model_skipped = model is None
+        model_prob = model.scam if model else None
+        if model_prob is not None and model_prob >= wide_th:
+            model_flagged = llm_wanted = True
+    # 규칙 근거 없이 LLM·모델만 보는 메시지: 사기 판정이 나도 '주의'까지만 올린다
+    money_like = gray or model_flagged
+    llm_request: LlmRequest | None = None
+    verdict: LlmVerdict | None = None
+    if llm_wanted:
+        hints = llm_hints(rule_signals, unofficial_links, gray and asks_money, gray and asks_sensitive)
+        cases = [h.excerpt for h in hits[:3]]
+        if client_verdict is not None:
+            # 사용자 키로 받은 판정 (unsure면 None: 점수를 바꾸지 않는다)
+            if client_verdict.verdict != "unsure":
+                verdict = LlmVerdict(
+                    risky=client_verdict.verdict == "scam",
+                    summary=client_verdict.reason.strip()[:120],
+                    provider="client",
+                )
+        else:
+            verdict = services.llm_judge.judge(masked, hints, cases)
+            # 서버 키가 없거나 한도를 넘었으면, 사용자 키가 있는 확장이 대신 물을 수 있게 질문을 돌려준다
+            if verdict is None:
+                # 사례 DB가 없는 작은 서버에서도 비슷한 사기 메시지 예시를 붙인다 (자체 모델의 문장 벡터)
+                examples: list[str] = []
+                if not cases and services.classifier is not None and not model_skipped:
+                    model = model or model_analysis(masked)
+                    model_skipped = model is None
+                    model_prob = model.scam if model else None
+                    if model and hasattr(services.classifier, "similar"):
+                        examples = services.classifier.similar(model)
+                prompt = build_prompt(masked, hints, cases, examples)
+                llm_request = LlmRequest(system=SYSTEM_PROMPT, prompt=prompt, schema=SCHEMA)
+    if llm_wanted and verdict is None and services.classifier is not None:
+        # LLM 판정이 없을 때만: 자체 분류 모델이 강하게 사기로 보면 올린다 (깎지는 않는다)
+        if model_prob is None and not model_skipped:
+            model = model_analysis(masked)
+            model_skipped = model is None
+            model_prob = model.scam if model else None
+        if model_flagged or (model_prob is not None and model_prob >= gray_th):
+            codes.append("MODEL_RISKY_MONEY" if money_like else "MODEL_RISKY")
+            value = score(codes, len(rule_signals))
+    if verdict:
         llm_used = True
-        if gray:
+        if money_like:
             if verdict.risky:
                 codes.append("LLM_RISKY_MONEY")
                 value = score(codes, len(rule_signals))
@@ -648,7 +817,7 @@ def check_text(req: CheckTextRequest) -> CheckTextResponse:
     if summary_override:
         summary = summary_override
     elif risk != "low":
-        if scam_type or not gray:
+        if scam_type or not money_like:
             summary = SUMMARY[scam_type]
         elif asks_money:
             summary = MONEY_CONTEXT_SUMMARY
@@ -658,23 +827,41 @@ def check_text(req: CheckTextRequest) -> CheckTextResponse:
             summary = REQUEST_CONTEXT_SUMMARY
     elif llm_wanted and not llm_used and (asks_money or asks_sensitive or unofficial_links):
         summary = UNCHECKED_SUMMARY
+    elif seen:
+        summary = SEEN_SUMMARY
     elif rule_signals:
         summary = WEAK_SIGNALS_SUMMARY
     else:
         summary = SUMMARY[None]
+    topic_type = scam_type if risk != "low" else None
+    actions = topic_actions(masked, topic_type, frozenset(s.code for s in rule_signals)) or ACTIONS[topic_type]
+    # 3갈래 모델이 광고·스팸으로 본 '낮음' 메시지: 위험도는 올리지 않고 스팸이라고 알려 준다 (LLM 판정이 없을 때)
+    # 사기보다 스팸 쪽인 모델 판정이고 규칙이 수법을 짚지 못했을 때만 (규칙·LLM이 사기라 하면 사기 안내가 먼저)
+    spam_like = (
+        not llm_used
+        and model is not None
+        and model.spam >= SPAM_THRESHOLD
+        and model.spam_top
+        and (risk == "low" or not scam_type)
+    )
+    if spam_like:
+        summary, actions = SPAM_SUMMARY, SPAM_ACTIONS
+    elif risk == "low" and APPROACH_TOPIC.search(rule_text):
+        actions = APPROACH_ACTIONS
     result = CheckTextResponse(
         risk=risk,
         score=value,
         scam_type=scam_type,
         summary=summary,
-        signals=signal_labels([s.label for s in rule_signals], codes),
+        signals=signal_labels([s.label for s in rule_signals], codes) + ([SPAM_SIGNAL] if spam_like else []),
         similar_cases=[SimilarCase(**h.__dict__) for h in hits],
-        actions=topic_actions(masked, scam_type if risk != "low" else None, frozenset(s.code for s in rule_signals))
-        or ACTIONS[scam_type if risk != "low" else None],
+        actions=actions,
         reported_identifier=reported,
         llm_used=llm_used,
         attribution=[ATTRIBUTION] if sb_matches else [],
         advisory_url=ADVISORY_URL if sb_matches else None,
+        llm_request=llm_request,
     )
-    services.cache.set(key, result, cache_ttl(sb_matches))
+    if client_verdict is None and not model_skipped:
+        services.cache.set(key, result, result_ttl(sb_matches, urls[:MAX_AGE_LOOKUPS]))
     return result

@@ -54,6 +54,8 @@ const STYLE = `
   .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
   .chips li { padding: 2px 9px; border-radius: 999px; background: var(--tone-bg); color: var(--tone);
     font-size: 0.82em; font-weight: 600; }
+  .box:not(.caution):not(.high) .chips li { background: var(--ss-bg-subtle); color: var(--ss-text-muted);
+    box-shadow: inset 0 0 0 1px var(--ss-border); }
   h3 { font-size: 0.93em; margin-top: 12px; }
   ul.reasons, ol { margin: 6px 0 0; padding-left: 1.3em; }
   ul.reasons li + li, ol li + li { margin-top: 3px; }

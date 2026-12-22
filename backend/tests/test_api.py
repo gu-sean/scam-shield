@@ -21,6 +21,13 @@ def test_check_url_requires_install_id():
     assert res.status_code == 422
 
 
+@pytest.mark.parametrize("url", ["javascript:alert(1)", "data:text/html,x", "about:blank", "http://a.com:99999/"])
+def test_check_url_odd_schemes_and_ports_do_not_crash(client, url):
+    """확장은 http(s)만 보내지만, 다른 클라이언트가 보낸 이상한 주소로 500이 나면 안 된다."""
+    res = client.post("/v1/check/url", json={"url": url})
+    assert res.status_code == 200, res.text
+
+
 def test_check_url_flags_typosquat_with_official_link(client):
     res = client.post("/v1/check/url", json={"url": "https://naevr-login.com/auth"})
     body = res.json()

@@ -20,7 +20,13 @@ export type LocalSignalCode =
   | 'GOV_LOOKALIKE'
   | 'USERINFO_HOST'
   | 'HOMOGLYPH_HOST'
-  | 'BLOCKLIST_PREFIX';
+  | 'BLOCKLIST_PREFIX'
+  // 로그인 화면 내용 검사 (lib/page.ts)
+  | 'PAGE_BRAND_MISMATCH'
+  | 'PAGE_COPIES_BRAND'
+  | 'ASKS_ALL_SECRETS'
+  | 'FORM_POSTS_ELSEWHERE'
+  | 'BRAND_IN_PATH';
 
 export interface LocalSignal {
   code: LocalSignalCode;

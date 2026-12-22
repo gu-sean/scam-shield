@@ -6,6 +6,8 @@ const ONE_DAY = 24 * 60 * 60 * 1000;
 
 export interface Settings {
   autoCheck: boolean;
+  /** 로그인 화면 내용 검사 (lib/page.ts). 페이지 안을 읽으므로 사용자가 직접 켤 때만 한다 */
+  pageCheck: boolean;
   allowlist: string[];
   /** 경고창과 팝업을 큰 글씨로 보여 준다 (부모님 세대 사용자) */
   largeText: boolean;
@@ -21,7 +23,7 @@ export async function getInstallId(): Promise<string> {
 
 export async function getSettings(): Promise<Settings> {
   const { settings } = await browser.storage.local.get('settings');
-  return { autoCheck: true, allowlist: [], largeText: false, ...(settings as Partial<Settings> | undefined) };
+  return { autoCheck: true, pageCheck: false, allowlist: [], largeText: false, ...(settings as Partial<Settings> | undefined) };
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {

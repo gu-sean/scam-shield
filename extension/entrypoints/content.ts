@@ -3,6 +3,7 @@ import { analyzeUrl, extractHost, hostPrefix, type LocalSignal } from '@/lib/dom
 import { reportStatus } from '@/lib/copy';
 import { listingSite, readListing } from '@/lib/listing';
 import type { CheckTextReply, CheckUrlReply, Message, ReportReply, TextCheckOutcome } from '@/lib/messages';
+import { judgePage, readPage } from '@/lib/page';
 import { getCachedBrands, getCachedPrefixes, getSettings, saveSettings } from '@/lib/settings';
 import { setLargeText, showError, showTextResult, showTradeButton, showUrlWarning, type TradeButton } from '@/lib/ui';
 
@@ -36,47 +37,68 @@ export default defineContentScript({
     if (prefixList.prefixes.size > 0 && prefixList.prefixes.has(await hostPrefix(host, prefixList.hexLen))) {
       local.push({ code: 'BLOCKLIST_PREFIX', message: '위험 사이트 목록에 있는 주소와 비슷합니다' });
     }
-    if (local.length === 0) return;
+    if (local.length > 0 && (await warnIfRisky(pageUrl, local))) return;
+    if (!settings.pageCheck) return;
 
-    const reply: CheckUrlReply | undefined = await browser.runtime
-      .sendMessage({ type: 'check-url', url: pageUrl, localSignals: local.map((s) => s.code) } satisfies Message)
-      .catch(() => undefined);
-
-    const onIgnore = () => void saveSettings({ allowlist: [...settings.allowlist, host] });
-    const onFeedback = () =>
-      send({ type: 'send-feedback', kind: 'false_positive', target: 'url', input: pageUrl });
-
-    if (reply?.ok) {
-      if (reply.data.risk === 'low') return;
-      showUrlWarning({
-        risk: reply.data.risk,
-        reasons: reply.data.reasons.map((r) => r.message),
-        officialUrl: reply.data.official_url,
-        attribution: reply.data.attribution,
-        advisoryUrl: reply.data.advisory_url,
-        learnMoreUrl: reply.data.learn_more_url,
-        onIgnore,
-        onFeedback,
-      });
+    // 2단계 (사용자가 켰을 때만): 로그인 화면 내용을 확장 안에서 본다. 로그인 칸을 늦게 그리는 사이트가 있어 세 번 본다
+    for (const wait of [0, 2000, 4000]) {
+      await new Promise((r) => setTimeout(r, wait));
+      // 여기서 걸린 주소는 '?' 뒤도 보내지 않는다
+      const url = location.origin + location.pathname;
+      const found = judgePage(readPage(document, url), brands);
+      if (found.length === 0) continue;
+      await warnIfRisky(url, found);
       return;
     }
+  },
+});
 
-    // 서버가 응답하지 않으면 로컬 규칙 결과만으로 '주의'를 띄운다.
-    // prefix 일치만 있을 때는 해시 충돌일 수 있으므로 서버 확인 없이 경고하지 않는다.
-    if (local.every((s) => s.code === 'BLOCKLIST_PREFIX')) return;
-    const officialDomain = local.find((s) => s.brand)?.brand?.official_domains[0];
+/** 서버에 확인하고 '주의' 이상이면 경고창을 띄운다. 띄웠으면 true */
+async function warnIfRisky(pageUrl: string, local: LocalSignal[]): Promise<boolean> {
+  const host = extractHost(pageUrl);
+  const reply: CheckUrlReply | undefined = await browser.runtime
+    .sendMessage({ type: 'check-url', url: pageUrl, localSignals: local.map((s) => s.code) } satisfies Message)
+    .catch(() => undefined);
+
+  const onIgnore = async () => {
+    const { allowlist } = await getSettings();
+    if (!allowlist.includes(host)) await saveSettings({ allowlist: [...allowlist, host] });
+  };
+  const officialDomain = local.find((s) => s.brand)?.brand?.official_domains[0];
+  const localOfficial = officialDomain ? `https://${officialDomain}` : null;
+  const onFeedback = () =>
+    send({ type: 'send-feedback', kind: 'false_positive', target: 'url', input: pageUrl });
+
+  if (reply?.ok) {
+    if (reply.data.risk === 'low') return false;
     showUrlWarning({
-      risk: 'caution',
-      reasons: local.filter((s) => s.code !== 'BLOCKLIST_PREFIX').map((s) => s.message),
-      officialUrl: officialDomain ? `https://${officialDomain}` : null,
-      attribution: [],
-      advisoryUrl: null,
-      learnMoreUrl: null,
+      risk: reply.data.risk,
+      reasons: reply.data.reasons.map((r) => r.message),
+      officialUrl: reply.data.official_url ?? localOfficial,
+      attribution: reply.data.attribution,
+      advisoryUrl: reply.data.advisory_url,
+      learnMoreUrl: reply.data.learn_more_url,
       onIgnore,
       onFeedback,
     });
-  },
-});
+    return true;
+  }
+
+  // 서버가 응답하지 않으면 로컬 규칙 결과만으로 '주의'를 띄운다.
+  // prefix 일치만 있을 때는 해시 충돌일 수 있으므로 서버 확인 없이 경고하지 않는다.
+  if (local.every((s) => s.code === 'BLOCKLIST_PREFIX')) return false;
+  showUrlWarning({
+    risk: 'caution',
+    reasons: local.filter((s) => s.code !== 'BLOCKLIST_PREFIX').map((s) => s.message),
+    officialUrl: localOfficial,
+    attribution: [],
+    advisoryUrl: null,
+    learnMoreUrl: null,
+    onIgnore,
+    onFeedback,
+  });
+  return true;
+}
 
 /**
  * 중고거래 게시글 화면이면 "이 거래 검사" 버튼을 띄운다. 번개장터·당근은 화면을 새로 불러오지 않고 주소만 바꾸므로

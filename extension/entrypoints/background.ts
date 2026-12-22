@@ -1,9 +1,11 @@
 import { browser } from 'wxt/browser';
 import { ApiError, api } from '@/lib/api';
 import type { FeedbackKind } from '@/lib/api';
-import type { CheckTextReply, CheckUrlReply, Message, ReportReply } from '@/lib/messages';
-import { extractIdentifiers, fitText, type Identifier, maskForServer } from '@/lib/mask';
+import type { FileFacts } from '@/lib/file';
+import type { CheckFileReply, CheckTextReply, CheckUrlReply, Message, ReportReply } from '@/lib/messages';
+import { extractIdentifiers, fitText, type Identifier, maskForServer, maskText } from '@/lib/mask';
 import { hostOf, preview, recordHistory } from '@/lib/history';
+import { askLlm, getLlmConfig, LlmError } from '@/lib/llm';
 import { getCachedBrands, getCachedPrefixes, getInstallId, saveBrands, savePrefixes } from '@/lib/settings';
 
 const MENU_ID = 'scam-shield-check-selection';
@@ -22,13 +24,22 @@ async function checkText(raw: string): Promise<CheckTextReply> {
     // 원문은 보내지 않는다: 마스킹한 텍스트 + 계좌·전화번호 해시만 전송
     const [installId, identifiers] = await Promise.all([getInstallId(), extractIdentifiers(text)]);
     const masked = maskForServer(text);
-    const result = await api.checkText(
-      installId,
-      masked,
-      identifiers.map((i) => i.hash),
-    );
+    const hashes = identifiers.map((i) => i.hash);
+    let result = await api.checkText(installId, masked, hashes);
+    let llmError: string | undefined;
+    // 서버가 'AI에 물어볼 만하다'고 돌려준 질문을 사용자 키로 직접 묻고, 답을 붙여 다시 판정받는다
+    const llm = result.llm_request ? await getLlmConfig() : null;
+    if (result.llm_request && llm) {
+      try {
+        const verdict = await askLlm(llm, result.llm_request);
+        if (verdict.verdict !== 'unsure') result = await api.checkText(installId, masked, hashes, verdict);
+      } catch (err) {
+        if (err instanceof ApiError) throw err;
+        llmError = err instanceof LlmError ? err.message : 'AI 서비스에 연결하지 못했습니다.';
+      }
+    }
     void recordHistory({ at: Date.now(), kind: 'text', risk: result.risk, score: result.score, label: preview(masked) });
-    return { ok: true, data: { result, masked, identifiers } };
+    return { ok: true, data: { result, masked, identifiers, llmError } };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
   }
@@ -38,6 +49,16 @@ async function checkUrl(url: string, localSignals: string[]): Promise<CheckUrlRe
   try {
     const result = await api.checkUrl(await getInstallId(), url, localSignals);
     void recordHistory({ at: Date.now(), kind: 'url', risk: result.risk, score: result.score, label: hostOf(url) });
+    return { ok: true, data: result };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+async function checkFile(name: string, facts: FileFacts): Promise<CheckFileReply> {
+  try {
+    const result = await api.checkFile(await getInstallId(), facts);
+    void recordHistory({ at: Date.now(), kind: 'file', risk: result.risk, score: result.score, label: preview(maskText(name)) });
     return { ok: true, data: result };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
@@ -105,6 +126,10 @@ export default defineBackground(() => {
     }
     if (message.type === 'check-text') {
       void checkText(message.text).then(sendResponse);
+      return true;
+    }
+    if (message.type === 'check-file') {
+      void checkFile(message.name, message.facts).then(sendResponse);
       return true;
     }
     if (message.type === 'send-feedback') {

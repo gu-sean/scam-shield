@@ -1,6 +1,6 @@
 # 운영 VM의 cron에 넣는다 (crontab -e 로 열어 붙여 넣고, 경로를 코드를 둔 곳으로 바꾼다).
 # 아래 시각은 VM이 UTC 시간대일 때 기준이다 (Oracle 우분투 기본값). 한국 시각으로는
-#   URL 목록 매일 03:17, 사례 수집 매주 월 04:40, DB 백업 매일 02:05
+#   URL 목록 매일 03:17, 사례 수집 매주 월 04:40, DB 백업 매일 02:05, 상태 점검 10분마다 (경고는 status.log에서 '경고'로 찾음)
 # 결과는 deploy/logs/ 에 남는다. 실패하면 그 파일을 보면 된다.
 SHELL=/bin/sh
 APP=/home/ubuntu/scam-shield
@@ -8,3 +8,4 @@ APP=/home/ubuntu/scam-shield
 17 18 * * *  mkdir -p $APP/deploy/logs && sh $APP/deploy/jobs.sh sync-feeds    >> $APP/deploy/logs/sync-feeds.log 2>&1
 40 19 * * 0  mkdir -p $APP/deploy/logs && sh $APP/deploy/jobs.sh collect-cases >> $APP/deploy/logs/collect-cases.log 2>&1
 5 17 * * *   mkdir -p $APP/deploy/logs && sh $APP/deploy/jobs.sh backup        >> $APP/deploy/logs/backup.log 2>&1
+*/10 * * * *  mkdir -p $APP/deploy/logs && sh $APP/deploy/jobs.sh status        >> $APP/deploy/logs/status.log 2>&1

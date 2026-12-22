@@ -6,21 +6,26 @@ from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import feedback as feedback_mod
-from app import pipeline, services
+from app import files, pipeline, services
 from app.blocklist import PREFIX_HEX_LEN, PostgresBlocklistStore, now_iso
 from app.cases.store import PostgresCaseStore
+from app.cert_age import CertAge
+from app.classifier import load_classifier
 from app.config import get_settings
 from app.db import open_pool
 from app.detection.brands import BRANDS
 from app.domain_age import RdapDomainAge
 from app.embedding import BgeM3Embedder, bge_m3_downloaded
 from app.llm import describe, judge_from_settings
+from app.malware_bazaar import MalwareBazaar
 from app.rate_limit import InstallId, SettingsDep
 from app.reports import PostgresReportStore, network_hash, reporter_hash
 from app.safe_browsing import SafeBrowsingClient
 from app.schemas import (
     BlocklistPrefixes,
     BrandOut,
+    CheckFileRequest,
+    CheckFileResponse,
     CheckTextRequest,
     CheckTextResponse,
     CheckUrlRequest,
@@ -29,6 +34,7 @@ from app.schemas import (
     IdentifierReport,
     ReportReceived,
 )
+from app.sightings import Checker, PostgresSightingStore, SightingKeys
 
 log = logging.getLogger("uvicorn.error")  # uvicorn이 이미 출력하도록 설정해 둔 로거
 
@@ -41,11 +47,19 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if pool:
         services.blocklist = PostgresBlocklistStore(pool)
         services.reports = PostgresReportStore(pool)
+        services.sightings = PostgresSightingStore(pool, SightingKeys(settings.hash_secret or settings.database_url))
     if settings.domain_age_lookup:
         services.domain_age = RdapDomainAge()
+        if settings.cert_age_lookup:
+            services.cert_age = CertAge()
     if settings.safe_browsing_api_key:
         services.safe_browsing = SafeBrowsingClient(settings.safe_browsing_api_key)
+    if settings.urlhaus_auth_key:
+        services.malware_bazaar = MalwareBazaar(settings.urlhaus_auth_key)
     services.llm_judge = judge_from_settings(settings)
+    if settings.scam_classifier:
+        services.classifier = load_classifier()
+        services.classifier_wide = settings.scam_classifier_wide
     case_note = "DB 없음"
     if not settings.case_search:
         case_note = "끔 (CASE_SEARCH=false)"
@@ -60,11 +74,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             services.case_search = services.CaseSearch(case_store, BgeM3Embedder())
             case_note = f"사용 (청크 {chunks}개)"
     log.info(
-        "블랙리스트: %s, Safe Browsing: %s, 유사 사례: %s, LLM: %s",
+        "블랙리스트: %s, Safe Browsing: %s, 유사 사례: %s, LLM: %s, 분류 모델: %s",
         "Postgres" if pool else "메모리",
         "사용" if services.safe_browsing else "키 없음",
         case_note,
         describe(services.llm_judge),
+        "사용" if services.classifier else "끔",
     )
     yield
     if pool:
@@ -132,13 +147,22 @@ def check_url(req: CheckUrlRequest, _: InstallId) -> CheckUrlResponse:
 
 
 @app.post("/v1/check/text", response_model=CheckTextResponse)
-def check_text(req: CheckTextRequest, _: InstallId, settings: SettingsDep) -> CheckTextResponse:
+def check_text(
+    req: CheckTextRequest, install_id: InstallId, settings: SettingsDep, request: Request
+) -> CheckTextResponse:
     if len(req.text) > settings.max_text_length:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             f"텍스트는 {settings.max_text_length}자까지 검사할 수 있습니다.",
         )
-    return pipeline.check_text(req)
+    client_ip = request.client.host if request.client else None
+    return pipeline.check_text(req, Checker(reporter_hash(install_id), network_hash(client_ip)))
+
+
+@app.post("/v1/check/file", response_model=CheckFileResponse)
+def check_file(req: CheckFileRequest, _: InstallId) -> CheckFileResponse:
+    """파일 본문은 받지 않는다. 확장이 브라우저 안에서 본 특징과 SHA-256만 받는다."""
+    return files.check_file(req)
 
 
 @app.post("/v1/report/identifier", response_model=ReportReceived, status_code=status.HTTP_202_ACCEPTED)

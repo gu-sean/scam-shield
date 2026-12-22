@@ -1,0 +1,210 @@
+/* 안내 화면(welcome/style.css) 위에 파일 놓는 칸과 결과만 더한다 */
+.drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3em;
+  margin-top: 1.8em;
+  padding: 2.4em 1em;
+  border: 2px dashed var(--ss-border);
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface);
+  text-align: center;
+  cursor: pointer;
+}
+
+.drop:hover,
+.drop.over {
+  border-color: var(--ss-brand);
+}
+
+.drop:focus-within {
+  outline: 3px solid var(--ss-focus);
+  outline-offset: 2px;
+}
+
+.drop span {
+  font-size: 0.9em;
+  color: var(--ss-text-muted);
+}
+
+/* 키보드로도 고를 수 있게 숨기지 않고 칸 전체에 투명하게 덮는다 */
+.drop input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.picked {
+  margin: 1.2em 0 0;
+}
+
+.picked .name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.picked small {
+  color: var(--ss-text-muted);
+}
+
+.verdict-card {
+  --tone: var(--ss-low);
+  --tone-accent: var(--ss-low-accent);
+  --tone-line: var(--ss-low-line);
+  margin-top: 0.8em;
+  padding: 1.1em 1.3em 1.2em;
+  border: 1px solid var(--tone-line);
+  border-top: 4px solid var(--tone-accent);
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface);
+}
+
+.verdict-card.caution {
+  --tone: var(--ss-caution);
+  --tone-accent: var(--ss-caution-accent);
+  --tone-line: var(--ss-caution-line);
+}
+
+.verdict-card.high {
+  --tone: var(--ss-high);
+  --tone-accent: var(--ss-high-accent);
+  --tone-line: var(--ss-high-line);
+}
+
+.verdict-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0;
+  color: var(--tone);
+}
+
+.verdict-card h2 span {
+  display: inline-flex;
+}
+
+.verdict-card h2 small {
+  margin-left: auto;
+  font-size: 0.8em;
+}
+
+.verdict-card h3 {
+  margin: 1em 0 0.3em;
+  font-size: 1em;
+}
+
+.verdict-card .summary {
+  margin: 0.5em 0;
+  font-weight: 600;
+}
+
+.facts {
+  margin: 0;
+  padding-left: 1.3em;
+}
+
+.facts li + li {
+  margin-top: 0.3em;
+}
+
+.error {
+  margin-top: 1.2em;
+  padding: 0.8em 1em;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-high-bg);
+  color: var(--ss-high);
+  font-weight: 600;
+}
+
+.card-title {
+  margin: 0 0 0.3em;
+  font-size: 0.9em;
+  color: var(--ss-text-muted);
+}
+
+.busy {
+  margin: 1em 0 0;
+  font-weight: 600;
+}
+
+.preview {
+  display: block;
+  max-width: 100%;
+  max-height: 18em;
+  margin-top: 0.8em;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-sm);
+}
+
+.read {
+  margin-top: 1.2em;
+}
+
+.read textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.4em;
+  padding: 0.7em 0.9em;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-surface);
+  color: var(--ss-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.read textarea:focus-visible {
+  outline: 3px solid var(--ss-focus);
+  outline-offset: 0;
+}
+
+.read button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.qr {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  margin: 0 0 1em;
+  padding: 0.8em 1em;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-surface);
+}
+
+.qr span {
+  overflow-wrap: anywhere;
+}
+
+.qr small {
+  color: var(--ss-text-muted);
+}
+
+.notice {
+  margin: 0.8em 0;
+  padding: 0.8em 1em;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-caution-bg);
+  color: var(--ss-caution);
+  font-weight: 600;
+}
+
+a {
+  color: var(--ss-brand);
+}
+
+button.cancel {
+  margin: 0;
+  padding: 0.25em 0.8em;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-surface);
+  color: var(--ss-text);
+  font-size: 0.9em;
+}

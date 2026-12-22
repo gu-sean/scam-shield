@@ -9,10 +9,13 @@ WEIGHTS: dict[str, int] = {
     "BLOCKLIST": 70,  # URLhaus·사용자 신고 블랙리스트 일치
     "SAFE_BROWSING": 70,  # Google Safe Browsing 일치
     "REPORTED_IDENTIFIER": 40,  # 신고된 계좌·전화번호 일치
+    # 최근 7일 안에 여러 곳에서 '주의' 이상이 나온 글 속 번호. 혼자서는 '주의'가 안 된다 (app/sightings.py)
+    "IDENTIFIER_SEEN_RISKY": 20,
     # 유사 도메인은 다른 신호 없이도 '주의'(40)는 되어야 한다
     "TYPOSQUAT": 40,  # 보호 브랜드와 유사한 도메인
     "BRAND_IN_DOMAIN": 40,
     "NEW_DOMAIN": 20,  # 도메인 생성 30일 이내
+    "NEW_CERT": 20,  # 생성일을 모르는 도메인: 인증서를 처음 받은 지 30일 이내
     "IP_HOST": 20,
     # 앞을 IP 주소로 채운 도메인(192.168.0.1.ip-verify.net)은 속이려는 의도가 분명하다
     "IP_LIKE_HOST": 40,
@@ -20,6 +23,33 @@ WEIGHTS: dict[str, int] = {
     "HOMOGLYPH_HOST": 40,
     "GOV_LOOKALIKE": 40,
     "CREDENTIAL_FORM": 10,  # 로그인·결제 입력 폼
+    # 확장이 페이지 안에서 본 것 (사용자가 '로그인 화면 내용 검사'를 켰을 때만). 주소가 멀쩡한 해킹된 사이트용.
+    # 앞의 둘은 혼자서도 '주의', 뒤의 둘은 정상 사이트에도 흔해 보태기만 한다
+    "PAGE_BRAND_MISMATCH": 40,
+    "PAGE_COPIES_BRAND": 40,
+    "ASKS_ALL_SECRETS": 40,
+    "FORM_POSTS_ELSEWHERE": 20,
+    "BRAND_IN_PATH": 20,
+    # 파일 검사 (app/files.py). 메시지로 받은 앱 설치 파일은 그것만으로 '주의', 위험한 권한이 둘쯤 더 있으면 '높음'
+    "MALWARE_HASH": 70,
+    "DISGUISED_NAME": 40,
+    "HIDDEN_NAME": 40,
+    "TYPE_MISMATCH": 40,
+    "APK_FILE": 40,
+    "APK_READS_SMS": 20,
+    "APK_ACCESSIBILITY": 20,
+    "APK_DEVICE_ADMIN": 20,
+    "APK_CALL_CONTROL": 20,
+    "APK_UNREADABLE": 20,
+    "APK_INSTALLS_APPS": 10,
+    "APK_OVERLAY": 10,
+    "SCRIPT_FILE": 40,
+    "ARCHIVE_APK": 40,
+    # 정상 프로그램·업무 문서에도 흔하다
+    "EXE_FILE": 20,
+    "ARCHIVE_RUNNABLE": 20,
+    "ENCRYPTED_ARCHIVE": 20,
+    "OFFICE_MACRO": 20,
     # 같은 수법의 문구가 3개 이상 함께 나오면 우연이 아니다.
     # 문구 점수는 30에서 잘리므로, 이 규칙이 없으면 RAG·LLM 없이는 텍스트가 항상 '낮음'이 된다.
     "PATTERN_COMBO": 20,
@@ -35,6 +65,10 @@ WEIGHTS: dict[str, int] = {
     "LLM_SAFE": -20,
     # 0점인 돈 요청·낯선 링크 메시지를 LLM이 사기로 본 경우. 규칙 근거가 없으니 '주의'까지만 올린다
     "LLM_RISKY_MONEY": 40,
+    # LLM 판정이 없을 때 자체 분류 모델(app/classifier.py)이 사기로 본 경우. LLM과 같은 폭으로 올리되
+    # 문턱을 높게 둬서 드물게만 걸린다. '정상' 판정으로 깎는 쪽은 없다
+    "MODEL_RISKY": 30,
+    "MODEL_RISKY_MONEY": 40,
 }
 
 TEXT_RULE_WEIGHT = 10

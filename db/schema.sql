@@ -68,6 +68,17 @@ CREATE TABLE IF NOT EXISTS reported_identifier_vote (
   PRIMARY KEY (kind, value_hash, reporter_hash)
 );
 
+-- 위험하다고 나온 글 속 번호의 7일 집계 (backend/app/sightings.py).
+-- 세 값 모두 서버 비밀값으로 만든 HMAC이다. 설치·네트워크 값은 번호마다 달라 서로 이을 수 없다
+CREATE TABLE IF NOT EXISTS identifier_sighting (
+  value_key     TEXT NOT NULL,
+  reporter_key  TEXT NOT NULL,
+  network_key   TEXT NOT NULL,
+  seen_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (value_key, reporter_key)
+);
+CREATE INDEX IF NOT EXISTS identifier_sighting_seen_at_idx ON identifier_sighting (seen_at);
+
 -- 검사 결과 캐시 (24시간)
 CREATE TABLE IF NOT EXISTS check_cache (
   input_hash  TEXT PRIMARY KEY,

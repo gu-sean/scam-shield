@@ -1114,10 +1114,12 @@ dependencies = [
     { name = "fastapi" },
     { name = "fastembed" },
     { name = "httpx" },
+    { name = "onnxruntime" },
     { name = "psycopg", extra = ["binary"] },
     { name = "psycopg-pool" },
     { name = "pydantic-settings" },
     { name = "pypdf" },
+    { name = "tokenizers" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -1133,10 +1135,12 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.165.2" },
     { name = "fastembed", specifier = ">=0.9.1" },
     { name = "httpx", specifier = ">=0.29.0" },
+    { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "psycopg-pool", specifier = ">=3.3.3" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "pypdf", specifier = ">=7.2.0" },
+    { name = "tokenizers", specifier = ">=0.23.3" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.55.0" },
 ]
 

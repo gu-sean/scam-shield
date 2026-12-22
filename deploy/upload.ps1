@@ -6,11 +6,24 @@ param(
   [Parameter(Mandatory = $true)][string]$Server,
   [Parameter(Mandatory = $true)][string]$Key,
   [string]$Dir = "scam-shield",
-  [switch]$NoRestart
+  [switch]$NoRestart,
+  [switch]$SkipModelCheck
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $bundle = Join-Path $env:TEMP "scam-shield-upload.tgz"
+
+# 모델 파일이 서버 것과 다르면, 올리기 전에 VM 컨테이너 안에서도 같은 확률이 나오는지 본다 (check_model.ps1)
+$modelFile = Join-Path $root "backend\app\models\scam_clf\model.onnx"
+if (-not (Test-Path $modelFile)) { throw "모델 파일이 없습니다: $modelFile (backend/app/models/scam_clf/README.md 참고)" }
+$localHash = (Get-FileHash $modelFile -Algorithm SHA256).Hash.ToLower()
+if (-not $SkipModelCheck) {
+  $remoteHash = (ssh -i $Key $Server "sha256sum ~/$Dir/backend/app/models/scam_clf/model.onnx 2>/dev/null | cut -d' ' -f1")
+  if ($localHash -ne $remoteHash) {
+    Write-Host "모델이 바뀌었습니다. VM에서 확률을 비교합니다"
+    & (Join-Path $PSScriptRoot "check_model.ps1") -Server $Server -Key $Key
+  }
+}
 
 Push-Location $root
 try {

@@ -15,6 +15,7 @@ import { RISK_ICON } from '@/lib/icons';
 import type { CheckTextReply, Message, ReportReply, TextCheckOutcome } from '@/lib/messages';
 import { clearHistory, getHistory, type HistoryEntry } from '@/lib/history';
 import { MAX_TEXT } from '@/lib/mask';
+import { getLlmConfig, PROVIDERS, type LlmProvider } from '@/lib/llm';
 import { getSettings, saveSettings, type Settings } from '@/lib/settings';
 
 /** 코드에 박힌 아이콘 문자열만 넣는다 (lib/icons.ts) */
@@ -55,11 +56,13 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
 
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [llm, setLlm] = useState<LlmProvider | null>(null);
   const resultRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     void getSettings().then(setSettings);
     void getHistory().then(setHistory);
+    void getLlmConfig().then((c) => setLlm(c?.provider ?? null));
   }, []);
 
   useEffect(() => {
@@ -81,6 +84,11 @@ export default function App() {
   async function toggleAutoCheck() {
     if (!settings) return;
     setSettings(await saveSettings({ autoCheck: !settings.autoCheck }));
+  }
+
+  async function togglePageCheck() {
+    if (!settings) return;
+    setSettings(await saveSettings({ pageCheck: !settings.pageCheck }));
   }
 
   async function untrust(host: string) {
@@ -126,7 +134,7 @@ export default function App() {
 
       <section className="card ask">
         <label htmlFor="message" className="field-label">
-          의심되는 문자나 채팅을 붙여넣으세요
+          의심되는 문자나 채팅을 붙여넣으세요 (대화 여러 줄도 됩니다)
         </label>
         <textarea
           id="message"
@@ -159,6 +167,16 @@ export default function App() {
           {busy ? '검사 중…' : '사기 의심 검사'}
         </button>
         <p className="kbd-hint">Ctrl + Enter로도 검사할 수 있습니다</p>
+        <div className="file-row">
+          <span>캡처·통화 녹음·받은 파일</span>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/file.html') })}
+          >
+            열어서 검사
+          </button>
+        </div>
       </section>
 
       {error && (
@@ -187,6 +205,7 @@ export default function App() {
             </ul>
           )}
           {result.llm_used && <p className="note">{LLM_NOTE}</p>}
+          {outcome?.llmError && <p className="note">내 AI 키로 판단하지 못했습니다: {outcome.llmError}</p>}
           {/* 할 일을 사례보다 먼저: 사례 발췌가 길면 정작 해야 할 일이 아래로 밀린다 */}
           <h3>{actionsHeading(result.risk)}</h3>
           <ol className="actions">
@@ -286,9 +305,24 @@ export default function App() {
         <Switch checked={settings?.autoCheck ?? true} onChange={toggleAutoCheck}>
           방문하는 사이트 자동 검사
         </Switch>
+        {settings?.autoCheck && (
+          <Switch checked={settings.pageCheck} onChange={togglePageCheck}>
+            가짜 로그인 화면 찾기
+            <small>페이지 안은 이 브라우저에서만 봅니다</small>
+          </Switch>
+        )}
         <Switch checked={settings?.largeText ?? false} onChange={toggleLargeText}>
           큰 글씨로 보기
         </Switch>
+        <div className="setting-row">
+          <span>
+            AI 정밀 판정
+            <small>{llm ? `내 키 · ${PROVIDERS[llm].name}` : '꺼짐 · 내 AI 키를 연결하면 켜집니다'}</small>
+          </span>
+          <button type="button" className="link" onClick={() => void browser.runtime.openOptionsPage()}>
+            {llm ? '설정' : '연결하기'}
+          </button>
+        </div>
       </section>
 
       <footer>

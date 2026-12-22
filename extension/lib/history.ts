@@ -9,10 +9,10 @@ const PREVIEW_CHARS = 60;
 
 export interface HistoryEntry {
   at: number;
-  kind: 'text' | 'url';
+  kind: 'text' | 'url' | 'file';
   risk: 'low' | 'caution' | 'high';
   score: number;
-  /** 텍스트: 마스킹한 본문 앞부분, URL: 호스트 */
+  /** 텍스트: 마스킹한 본문 앞부분, URL: 호스트, 파일: 번호를 가린 이름 */
   label: string;
 }
 

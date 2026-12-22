@@ -217,12 +217,17 @@ class NoJudge:
         return None
 
 
-def build_prompt(masked_text: str, signals: list[str], cases: list[str] | None) -> str:
+def build_prompt(
+    masked_text: str, signals: list[str], cases: list[str] | None, examples: list[str] | None = None
+) -> str:
     parts = [f"<message>\n{masked_text.replace('</message>', '')}\n</message>"]
     parts.append("규칙 검사에서 걸린 표현과 참고 정보: " + (", ".join(signals) if signals else "없음"))
     if cases:
         refs = "\n".join(f"- {c[:MAX_CASE_CHARS]}" for c in cases)
         parts.append(f"참고: 공개된 실제 사기 수법 설명 (주제만 비슷할 수 있음)\n{refs}")
+    if examples:
+        refs = "\n".join(f"- {c[:MAX_CASE_CHARS]}" for c in examples)
+        parts.append(f"참고: 말투가 비슷한 사기 메시지 예시 (직접 만든 예시. 이 메시지도 사기라는 뜻은 아님)\n{refs}")
     parts.append("이 메시지를 판정해 JSON으로 답하세요.")
     return "\n\n".join(parts)
 

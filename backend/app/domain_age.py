@@ -104,7 +104,9 @@ class RdapDomainAge:
         return result
 
     def is_new(self, host: str, days: int = NEW_DOMAIN_DAYS) -> bool:
-        registered = self.registered_at(host)
+        return self.is_recent(self.registered_at(host), days)
+
+    def is_recent(self, registered: datetime | None, days: int = NEW_DOMAIN_DAYS) -> bool:
         if registered is None:
             return False
         age = datetime.fromtimestamp(self.now(), UTC) - registered

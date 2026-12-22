@@ -170,6 +170,58 @@
         }
       }
     },
+    "/v1/check/file": {
+      "post": {
+        "summary": "Check File",
+        "description": "파일 본문은 받지 않는다. 확장이 브라우저 안에서 본 특징과 SHA-256만 받는다.",
+        "operationId": "check_file_v1_check_file_post",
+        "parameters": [
+          {
+            "name": "x-install-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 64,
+              "title": "X-Install-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckFileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckFileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/report/identifier": {
       "post": {
         "summary": "Report Identifier",
@@ -342,6 +394,100 @@
         ],
         "title": "BrandOut"
       },
+      "CheckFileRequest": {
+        "properties": {
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "apk",
+              "exe",
+              "script",
+              "archive",
+              "office",
+              "pdf",
+              "image",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "signals": {
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Signals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "CheckFileRequest",
+        "description": "파일 본문과 이름은 받지 않는다. 너무 큰 파일은 해시 없이 온다."
+      },
+      "CheckFileResponse": {
+        "properties": {
+          "risk": {
+            "type": "string",
+            "enum": [
+              "low",
+              "caution",
+              "high"
+            ],
+            "title": "Risk"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Actions"
+          },
+          "hash_checked": {
+            "type": "boolean",
+            "title": "Hash Checked",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "risk",
+          "score",
+          "summary",
+          "reasons",
+          "actions"
+        ],
+        "title": "CheckFileResponse"
+      },
       "CheckTextRequest": {
         "properties": {
           "text": {
@@ -369,6 +515,16 @@
             "type": "array",
             "maxItems": 10,
             "title": "Identifier Hashes"
+          },
+          "llm_verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientLlmVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -460,6 +616,16 @@
               }
             ],
             "title": "Advisory Url"
+          },
+          "llm_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LlmRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -574,6 +740,31 @@
         ],
         "title": "CheckUrlResponse"
       },
+      "ClientLlmVerdict": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "scam",
+              "normal",
+              "unsure"
+            ],
+            "title": "Verdict"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict"
+        ],
+        "title": "ClientLlmVerdict",
+        "description": "사용자가 자기 LLM 키로 받은 판정. 서버가 돌려준 llm_request를 그대로 물어서 얻은 답이다.\n\n이 판정은 보낸 사람의 결과에만 쓰고 캐시에 남기지 않는다. 확실한 근거(위험 링크·신고 번호·고위험 문구)는\n'정상' 판정으로 깎지 않으므로, 꾸며 낸 판정으로 경고를 지울 수도 없다."
+      },
       "FeedbackRequest": {
         "properties": {
           "kind": {
@@ -644,6 +835,31 @@
         ],
         "title": "IdentifierReport",
         "description": "사기 계좌·전화번호 신고. 원문 대신 숫자만 남긴 SHA-256 해시를 보낸다."
+      },
+      "LlmRequest": {
+        "properties": {
+          "system": {
+            "type": "string",
+            "title": "System"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Schema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "system",
+          "prompt",
+          "schema"
+        ],
+        "title": "LlmRequest",
+        "description": "규칙만으로 가르기 어려운 메시지. 확장이 사용자 키로 이 질문을 LLM에 묻고, 답을 llm_verdict로 다시 보낸다."
       },
       "Reason": {
         "properties": {

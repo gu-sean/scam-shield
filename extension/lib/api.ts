@@ -1,5 +1,7 @@
 /** 분석 API 클라이언트. 백그라운드 서비스 워커에서만 호출한다 (host_permissions로 CORS 우회). */
 import type { Brand } from './brands';
+import type { FileFacts } from './file';
+import type { ClientVerdict, LlmRequest } from './llm';
 
 export const API_BASE: string = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000';
 
@@ -48,6 +50,18 @@ export interface TextCheckResult {
   llm_used: boolean;
   attribution: string[];
   advisory_url: string | null;
+  /** 규칙만으로 가르기 어려운 메시지. 사용자 키가 있으면 이 질문을 LLM에 묻고 답을 다시 보낸다 */
+  llm_request?: LlmRequest | null;
+}
+
+export interface FileCheckResult {
+  risk: Risk;
+  score: number;
+  summary: string;
+  reasons: { code: string; message: string }[];
+  actions: string[];
+  /** 알려진 악성 파일 목록과 비교했는지 */
+  hash_checked: boolean;
 }
 
 export type FeedbackKind = 'false_positive' | 'false_negative';
@@ -79,8 +93,13 @@ export const api = {
   blocklistPrefixes: (installId: string) => request<BlocklistPrefixes>('/v1/blocklist/prefixes', installId),
   checkUrl: (installId: string, url: string, localSignals: string[]) =>
     request<UrlCheckResult>('/v1/check/url', installId, { url, local_signals: localSignals }),
-  checkText: (installId: string, text: string, identifierHashes: string[]) =>
-    request<TextCheckResult>('/v1/check/text', installId, { text, identifier_hashes: identifierHashes }),
+  checkText: (installId: string, text: string, identifierHashes: string[], llmVerdict?: ClientVerdict) =>
+    request<TextCheckResult>('/v1/check/text', installId, {
+      text,
+      identifier_hashes: identifierHashes,
+      ...(llmVerdict ? { llm_verdict: llmVerdict } : {}),
+    }),
+  checkFile: (installId: string, facts: FileFacts) => request<FileCheckResult>('/v1/check/file', installId, facts),
   feedback: (installId: string, kind: FeedbackKind, target: 'url' | 'text', input: string) =>
     request<{ received: boolean }>('/v1/feedback', installId, { kind, target, input }),
   reportIdentifier: (installId: string, kind: 'phone' | 'account', valueHash: string) =>

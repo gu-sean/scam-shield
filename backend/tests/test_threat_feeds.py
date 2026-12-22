@@ -27,6 +27,7 @@ def test_normalize_url_ignores_case_default_port_and_fragment():
     assert normalize_url("HTTPS://Evil.Example.com:443/Path?a=1#x") == "https://evil.example.com/Path?a=1"
     assert normalize_url("evil.example.com") == "http://evil.example.com/"
     assert normalize_url("http://1.2.3.4:8080/x") == "http://1.2.3.4:8080/x"
+    assert normalize_url("http://a.com:99999/") == "http://a.com/"  # 범위를 넘는 포트에도 예외가 나지 않음
 
 
 @pytest.mark.parametrize(

@@ -62,7 +62,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: extension/package-lock.json
-      - run: npm ci
+      # 딸려 오는 onnxruntime-node의 설치 스크립트가 쓰지 않는 GPU 파일(수백 MB)을 받지 않게 한다
+      - run: npm ci --ignore-scripts && npx wxt prepare
       - run: npm run compile
       - run: npm test
       - run: npm run build
@@ -94,8 +95,10 @@ jobs:
         env:
           VITE_E2E: "1" # 시험용 장터 주소(listing.localhost)를 알아보는 빌드. 배포 빌드에는 없다
         run: |
-          npm ci
+          npm ci --ignore-scripts && npx wxt prepare
           npm run build
+      - name: Korean font # 사진 검사 시험이 한글 화면을 찍어 읽는다
+        run: sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk
       - name: E2E
         working-directory: extension
         run: npm run e2e

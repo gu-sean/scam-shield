@@ -219,3 +219,18 @@ button:hover {
     transition: none !important;
   }
 }
+
+/* 글 속 링크처럼 보이는 버튼 (설정 화면 열기) */
+button.inline-link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ss-brand);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+button.inline-link:hover {
+  background: none;
+}

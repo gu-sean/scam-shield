@@ -7,6 +7,7 @@ from app.llm import NoJudge
 from app.main import app
 from app.rate_limit import limiter
 from app.reports import MemoryReportStore
+from app.sightings import MemorySightingStore
 
 
 @pytest.fixture(autouse=True)
@@ -16,9 +17,14 @@ def _reset_state():
     services.blocklist = MemoryBlocklistStore()
     services.safe_browsing = None
     services.domain_age = None
+    services.cert_age = None
     services.case_search = services.CaseSearch()
     services.llm_judge = NoJudge()
+    services.classifier_wide = False
+    services.classifier = None  # 자체 분류 모델은 tests/test_classifier.py에서 따로 본다
     services.reports = MemoryReportStore()
+    services.sightings = MemorySightingStore()
+    services.malware_bazaar = None
     yield
 
 

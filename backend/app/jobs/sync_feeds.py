@@ -16,6 +16,7 @@ from app.config import get_settings
 from app.feeds import fetch_urlhaus_recent, parse_urlhaus_csv
 from app.jobs import utf8_console
 from app.reports import prune_reports
+from app.sightings import prune_sightings
 
 PRUNE_AFTER_DAYS = 30
 
@@ -53,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     log.info("URLhaus %d건 반영, 오래된 항목 %d건 삭제, 호스트 prefix %d개", upserted, pruned, prefixes)
     removed = prune_reports(store.pool)
     log.info("보관 기간이 지난 신고 삭제: 오탐·미탐 %(feedback)d건, 번호 신고 %(votes)d표", removed)
+    log.info("7일 지난 검사 결과 집계 삭제: %d건", prune_sightings(store.pool))
     store.pool.close()
     return 0
 

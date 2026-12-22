@@ -4,6 +4,9 @@
 - safe_browsing: Google Safe Browsing Lookup (API 키가 있을 때만)
 - case_search: bge-m3 임베딩 + pgvector 유사 사례 검색 (DB의 case_chunk, 모델·DB가 없으면 빈 결과)
 - domain_age: RDAP 도메인 생성일 조회 (DOMAIN_AGE_LOOKUP=false면 끔)
+- cert_age: 등록일을 모르는 도메인의 인증서 첫 발급일 (crt.sh, CERT_AGE_LOOKUP=false면 끔)
+- sightings: 위험하다고 나온 글 속 번호의 7일 집계 (Postgres identifier_sighting, DB가 없으면 메모리)
+- malware_bazaar: 파일 해시 조회 (URLHAUS_AUTH_KEY가 있을 때만)
 - llm_judge: OpenAI 호환 → Groq → Gemini 순 (app.llm, 키가 없으면 판정하지 않음)
 - cache: URL·텍스트 판정과 위험 URL prefix 목록의 메모리 캐시
 
@@ -18,11 +21,14 @@ from typing import Any
 
 from app.blocklist import BlocklistStore, MemoryBlocklistStore
 from app.cases.store import CaseStore
+from app.cert_age import CertAge
 from app.domain_age import RdapDomainAge
 from app.embedding import Embedder
 from app.llm import Judge, NoJudge
+from app.malware_bazaar import MalwareBazaar
 from app.reports import MemoryReportStore, ReportStore
 from app.safe_browsing import SafeBrowsingClient
+from app.sightings import MemorySightingStore, SightingStore
 
 
 @dataclass(frozen=True)
@@ -99,8 +105,15 @@ class TtlCache:
 blocklist: BlocklistStore = MemoryBlocklistStore()
 safe_browsing: SafeBrowsingClient | None = None
 domain_age: RdapDomainAge | None = None
+cert_age: CertAge | None = None
 case_search = CaseSearch()
 reports: ReportStore = MemoryReportStore()
+sightings: SightingStore = MemorySightingStore()
+malware_bazaar: MalwareBazaar | None = None
 llm_judge: Judge = NoJudge()
+# 자체 분류 모델 (app.classifier). 모델 파일이 없거나 설정에서 끄면 None
+classifier = None
+# 0점 메시지까지 분류 모델이 볼지 (settings.scam_classifier_wide)
+classifier_wide = True
 # URL 결과는 새 위협을 놓치지 않게 1시간, Safe Browsing 일치 결과는 cacheDuration까지만 둔다
 cache = TtlCache(ttl_seconds=3_600)

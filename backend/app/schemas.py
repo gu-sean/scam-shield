@@ -48,11 +48,31 @@ class CheckUrlResponse(BaseModel):
     cached: bool = False
 
 
+class ClientLlmVerdict(BaseModel):
+    """사용자가 자기 LLM 키로 받은 판정. 서버가 돌려준 llm_request를 그대로 물어서 얻은 답이다.
+
+    이 판정은 보낸 사람의 결과에만 쓰고 캐시에 남기지 않는다. 확실한 근거(위험 링크·신고 번호·고위험 문구)는
+    '정상' 판정으로 깎지 않으므로, 꾸며 낸 판정으로 경고를 지울 수도 없다.
+    """
+
+    verdict: Literal["scam", "normal", "unsure"]
+    reason: str = Field(default="", max_length=200)
+
+
 class CheckTextRequest(BaseModel):
     # 실제 한도는 설정(max_text_length, 기본 2,000자)이 본다. 이 값은 설정을 늘려도 넘지 않는 바깥 울타리다
     text: str = Field(min_length=1, max_length=20_000)
     context: Literal["messenger", "secondhand", "email", "other"] = "other"
     identifier_hashes: list[IdentifierHash] = Field(default_factory=list, max_length=10)
+    llm_verdict: ClientLlmVerdict | None = None
+
+
+class LlmRequest(BaseModel):
+    """규칙만으로 가르기 어려운 메시지. 확장이 사용자 키로 이 질문을 LLM에 묻고, 답을 llm_verdict로 다시 보낸다."""
+
+    system: str
+    prompt: str
+    schema_: dict = Field(alias="schema", serialization_alias="schema")
 
 
 class CheckTextResponse(BaseModel):
@@ -67,6 +87,25 @@ class CheckTextResponse(BaseModel):
     llm_used: bool = False
     attribution: list[str] = Field(default_factory=list)
     advisory_url: str | None = None
+    # 서버에 LLM 키가 없고 요청에 llm_verdict도 없을 때, LLM에 물어볼 만한 메시지면 채운다
+    llm_request: LlmRequest | None = None
+
+
+class CheckFileRequest(BaseModel):
+    """파일 본문과 이름은 받지 않는다. 너무 큰 파일은 해시 없이 온다."""
+
+    sha256: IdentifierHash | None = None
+    kind: Literal["apk", "exe", "script", "archive", "office", "pdf", "image", "other"]
+    signals: list[LocalSignalCode] = Field(default_factory=list, max_length=30)
+
+
+class CheckFileResponse(BaseModel):
+    risk: Risk
+    score: int
+    summary: str
+    reasons: list[Reason]
+    actions: list[str]
+    hash_checked: bool = False  # 알려진 악성 파일 목록과 비교했는지
 
 
 class IdentifierReport(BaseModel):

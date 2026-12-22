@@ -11,9 +11,13 @@ class Settings(BaseSettings):
     env: str = "local"
     database_url: str = "postgresql://scam:scam@localhost:5432/scam_shield"
 
+    # 검사 결과 집계에서 번호를 되짚지 못하게 섞는 비밀값. 비우면 DATABASE_URL(비밀번호 포함)을 쓴다.
+    # 바뀌면 쌓인 7일치 집계만 새로 시작한다
+    hash_secret: str = ""
+
     # 외부 API 키 (비어 있으면 비활성)
     safe_browsing_api_key: str = ""
-    urlhaus_auth_key: str = ""
+    urlhaus_auth_key: str = ""  # abuse.ch 키: URLhaus와 MalwareBazaar(파일 해시)가 함께 쓴다
     # LLM 판정: OpenAI 호환 API를 주는 곳이면 주소·키·모델로 고른다 (예: https://api.openai.com/v1).
     # 두 번째(LLM2_…)는 첫 번째가 실패할 때 쓴다. 그다음 Groq, Gemini 순서
     llm_base_url: str = ""
@@ -31,8 +35,16 @@ class Settings(BaseSettings):
     # (판정에는 영향 없음, "비슷한 실제 사례"와 LLM 참고 사례만 빠짐)
     case_search: bool = True
 
+    # 자체 사기 문장 분류 모델 (KoELECTRA-small int8, 메모리 약 60MB). LLM 판정이 없을 때만 쓴다
+    scam_classifier: bool = True
+    # 규칙이 하나도 못 본(0점) 메시지까지 분류 모델이 '주의'로 올릴지. KcELECTRA-base 모델로 공개 평가 데이터에서
+    # 돈·정보·사칭 사기 35%→48%, 정상 오탐 0%→0.7% (docs/development.md '자체 분류 모델'). 오탐이 문제면 false
+    scam_classifier_wide: bool = True
+
     # 도메인 생성일 조회 (RDAP, 키 필요 없음). 오프라인 개발 때는 false
     domain_age_lookup: bool = True
+    # 등록일을 모르는 도메인(.io·.de 등)은 인증서 첫 발급일로 어림한다 (crt.sh, 키 필요 없음)
+    cert_age_lookup: bool = True
 
     # 요청량 제한 (설치 ID 기준)
     rate_limit_per_minute: int = 20

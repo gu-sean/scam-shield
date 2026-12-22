@@ -913,3 +913,58 @@ def test_moving_storage_money_demands_reach_llm(client, text):
 def test_reworded_moving_storage_money_demands_reach_llm(client, text):
     services.llm_judge = FakeJudge(LlmVerdict(True, "짐이나 물품을 볼모로 돈을 요구합니다"))
     assert caught(check(client, text))
+
+
+# --- 사용자 키(확장이 직접 LLM에 묻는 방식) ---
+GRAY_FAMILY = "이모 나 지금 급한 일 생겨서 그런데 오늘만 50만원 빌려줄 수 있어? 내일 바로 갚을게"
+GRAY_LINK = "[관리사무소] 소방 점검 예약 apt-check.click"
+
+
+def _check(client, text, verdict=None):
+    body = {"text": text}
+    if verdict:
+        body["llm_verdict"] = {"verdict": verdict, "reason": "사용자 LLM 판단"}
+    res = client.post("/v1/check/text", json=body)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def test_server_without_key_returns_question_for_client(client):
+    data = _check(client, GRAY_FAMILY)
+    assert data["llm_used"] is False
+    req = data["llm_request"]
+    assert req["system"].startswith("당신은") and "<message>" in req["prompt"]
+    assert req["schema"]["required"] == ["verdict", "scam_type", "reason"]
+
+
+def test_client_verdict_raises_or_lowers_gray_message(client):
+    assert _check(client, GRAY_FAMILY, "scam")["risk"] == "high"
+    low = _check(client, GRAY_FAMILY, "normal")
+    assert low["risk"] == "low" and low["llm_used"] and low["summary"] == "사용자 LLM 판단"
+    assert low["llm_request"] is None
+    assert _check(client, GRAY_LINK, "scam")["risk"] == "caution"
+
+
+def test_client_unsure_changes_nothing(client):
+    data = _check(client, GRAY_FAMILY, "unsure")
+    assert data["risk"] == "caution" and data["llm_used"] is False
+
+
+def test_client_verdict_is_not_cached_for_others(client):
+    _check(client, GRAY_FAMILY, "normal")
+    assert _check(client, GRAY_FAMILY)["risk"] == "caution"
+
+
+def test_client_normal_cannot_erase_hard_evidence(client):
+    text = "택배 주소 불명으로 반송 예정입니다 주소 확인 http://cj-deliver.top/a"
+    assert _check(client, text, "normal")["risk"] == _check(client, text)["risk"] != "low"
+
+
+def test_server_judge_result_wins_and_no_question(client):
+    services.llm_judge = FakeJudge(LlmVerdict(True, "가족을 사칭한 돈 요구입니다"))
+    data = _check(client, GRAY_FAMILY)
+    assert data["llm_used"] and data["llm_request"] is None
+
+
+def test_clear_messages_do_not_ask(client):
+    assert _check(client, "내일 회의 3시에 해요")["llm_request"] is None
