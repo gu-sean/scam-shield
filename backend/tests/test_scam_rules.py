@@ -20,6 +20,7 @@ def check(client, text: str) -> dict:
         ("자산 보호를 위해 안전계좌로 이체하셔야 합니다", {"SAFE_ACCOUNT"}),
         ("정부지원 저금리 대환대출 대상자로 선정되셨습니다", {"LOAN_BAIT"}),
         ("기존 대출 상환 후 신청 가능합니다", {"LOAN_REPAY_FIRST"}),
+        ("기존 대출금 300만원을 먼저 이 계좌로 입금해 주세요", {"LOAN_REPAY_FIRST"}),
         ("안전결제로 거래할게요. 이 링크로 결제해주세요", {"FAKE_SAFE_PAY"}),
         ("수수료 때문에 추가 입금 필요합니다", {"EXTRA_FEE"}),
         ("시세보다 비싸게 사드릴게요 입금은 제 사촌 명의로 먼저 보낼게요", {"OVERPRICE", "THIRD_PARTY_DEPOSIT"}),
@@ -2860,7 +2861,7 @@ def test_penalty_to_officer_account_is_flagged(client):
 def test_benefit_broker_fee_is_flagged(client, text):
     body = check(client, text)
     assert body["risk"] != "low"
-    assert any("수수료를 받지 않고" in a for a in body["actions"]), body["actions"]
+    assert any("수수료가 없고" in a for a in body["actions"]), body["actions"]
 
 
 @pytest.mark.parametrize(

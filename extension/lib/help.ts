@@ -149,13 +149,18 @@ export const isSituation = (s: unknown): s is Situation => typeof s === 'string'
 /** 글 검사 결과에 맞는 대처 화면. 중고거래는 지급정지가 안 될 수 있고, 가짜 링크는 비밀번호를 바꾸는 것이 먼저 */
 export function helpFor(r: Pick<TextCheckResult, 'scam_type' | 'summary' | 'signals'>): Situation {
   // 가족을 해치겠다는 전화는 돈을 보낸 뒤의 지급정지가 먼저
-  if (/^가족을|투자/.test(r.summary)) return 'money';
+  if (/^가족을|투자|^대출을|^거짓말로 돈/.test(r.summary)) return 'money';
   if (/협박/.test(r.summary)) return 'threat';
   if (r.scam_type === 'secondhand') return 'trade';
-  if (r.signals.some((s) => /앱 설치 유도|원격|\.apk/.test(s))) return 'app';
+  if (r.signals.some((s) => /앱 설치 유도|앱을 설치하라고|원격|\.apk/.test(s))) return 'app';
   if (r.scam_type === 'phishing' || /^통장이나 카드|계정을 빼앗/.test(r.summary)) return 'info';
   return 'money';
 }
 
-export const HELP_LABEL = '이미 피해를 봤다면 할 일 보기';
+/** 파일: 앱을 설치하는 파일일 때만 앱 안내. 가짜 로그인 문서나 프로그램은 비밀번호부터 바꿔야 함 */
+export const helpForFile = (reasons: { code: string }[]): Situation =>
+  reasons.some((r) => /^APK_|^ARCHIVE_APK$/.test(r.code)) ? 'app' : 'info';
+
+export const HELP_LABEL = '이미 돈이나 정보를 보냈어요';
+export const helpLabel = (s: Situation) => (s === 'app' ? '이미 앱을 설치했어요' : HELP_LABEL);
 export const helpPath = (s: Situation) => `/help.html#${s}` as const;

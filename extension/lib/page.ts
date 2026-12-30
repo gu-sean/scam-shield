@@ -96,7 +96,7 @@ export function judgePage(facts: PageFacts, brands: Brand[]): LocalSignal[] {
     const official = brand.official_domains[0] ?? brand.name;
     signals.push({
       code: 'PAGE_BRAND_MISMATCH',
-      message: `'${brand.name}' 로그인 화면처럼 보이지만 공식 도메인(${official})이 아닙니다`,
+      message: `'${brand.name}' 로그인 화면처럼 보이지만 공식 주소(${official})가 아닙니다`,
       brand,
     });
   }

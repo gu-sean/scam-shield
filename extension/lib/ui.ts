@@ -6,6 +6,8 @@
 import type { Risk, TextCheckResult } from './api';
 import {
   actionsHeading,
+  splitAction,
+  glue,
   AUTO_NOTE,
   COPIED,
   COPY_FAILED,
@@ -13,7 +15,10 @@ import {
   FEEDBACK_LABEL,
   isUnchecked,
   LINK_FEEDBACK_LABEL,
+  CUT_NOTE,
   LLM_NOTE,
+  llmFailed,
+  openReal,
   pointsHeading,
   REPORT_IDENTIFIER_LABEL,
   REPORT_IDENTIFIER_NOTE,
@@ -22,13 +27,14 @@ import {
   RISK_LABEL,
   scoreLabel,
   showsScore,
+  type Tone,
   UNCHECKED_LABEL,
   uncheckedSummary,
 } from './copy';
 import { shownHost } from './domain';
 import { hostOf } from './history';
 import { HELP_LABEL } from './help';
-import { ICONS, RISK_ICON } from './icons';
+import { ICONS, TONE_ICON } from './icons';
 import { LINK_KIND, linkCopyText, type LinkOutcome, MAX_TEXT_LINKS, type TextLink } from './link';
 import themeCss from '@/assets/theme.css?inline';
 import uiCss from '@/assets/ui.css?inline';
@@ -39,41 +45,47 @@ const STYLE = `
   :host { all: initial; }
   .window { position: fixed; top: 16px; right: 16px; z-index: 2147483647;
     width: min(400px, calc(100% - 32px)); max-height: calc(100vh - 32px);
-    font-size: 14px; line-height: 1.55; box-shadow: var(--ss-shadow); animation: ss-in .18s ease-out; }
-  .window.large { font-size: 18px; width: min(500px, calc(100% - 32px)); }
+    font-size: 16px; line-height: 1.5; border: 0; border-radius: 14px; box-shadow: var(--ss-shadow); animation: ss-in .18s ease-out; }
+  .window.large { font-size: 19px; width: min(500px, calc(100% - 32px)); }
   @keyframes ss-in { from { opacity: 0; transform: translateY(-6px); } }
   @media (prefers-reduced-motion: reduce) { .window { animation: none; } }
   dialog { all: unset; }
   dialog::backdrop { background: none; }
   /* 위험도 높은 사이트: 화면을 가려 입력을 멈추게 함 */
-  .shade { position: fixed; inset: 0; z-index: 2147483647; background: rgba(15, 23, 42, .72); }
+  .shade { position: fixed; inset: 0; z-index: 2147483647; background: rgba(13, 22, 38, .85); }
   .shade + .window { inset: 16px; margin: auto; width: min(480px, calc(100% - 32px)); height: fit-content; }
   .shade + .window.large { width: min(600px, calc(100% - 32px)); }
   /* 긴 결과를 내려도 판정과 닫기가 보이게 내용만 스크롤함 */
   .window { display: flex; flex-direction: column; }
-  .window .head { flex: none; }
+  .window .head { flex: none; padding-top: .8em; }
   .window .body { overflow-y: auto; scrollbar-width: thin; }
   .window .body > * { flex: none; }
   .window .body:focus { outline: none; }
-  .brand { display: flex; align-items: center; gap: 6px; margin: -4px 0; font-size: 0.86em; font-weight: 600; }
-  .brand .icon { font-size: 1.2em; }
+  .brand { display: flex; align-items: center; margin-bottom: -4px; font-size: 0.88em; font-weight: 600; }
   .brand .x { display: inline-flex; margin: 0 -8px 0 auto; padding: 8px; border: 0; border-radius: 999px;
-    background: none; color: inherit; font-size: 1.2em; cursor: pointer; }
-  .brand .x .icon { font-size: 1em; }
+    background: none; color: inherit; font-size: 1.4em; cursor: pointer; }
   .brand .x:hover { box-shadow: inset 0 0 0 1px currentColor; }
-  .confirm { display: flex; flex-direction: column; gap: 8px; }
+  .confirm { display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; }
+  .confirm .btn { scroll-margin-block: 16px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
-  /* 좁은 창에 큰 글씨: 주소가 글자 중간에서 끊기지 않게 이름표를 위로 올림 */
+  .row .btn { flex: 1 1 auto; }
+  /* 좁은 창: 머리글을 줄여 할 일이 먼저 보이게 하고, 주소가 글자 중간에서 끊기지 않게 이름표를 위로 올림 */
   @media (max-width: 420px) {
+    .window .head { gap: 6px; padding-bottom: .9em; }
+    .window .verdict { gap: .5em; }
+    .window .verdict h2 { font-size: 1.3em; }
+    .window .verdict .icon { font-size: 1.9em; }
+    .window .summary { font-size: 1em; }
     .window.large .hosts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
     .window.large .hosts dd + dt { margin-top: 6px; }
   }
-  /* 화면을 크게 확대했거나 창이 낮을 때: 머리글을 줄여 읽을 자리를 남김. 점수는 글자로 남음 */
+  /* 화면을 크게 확대했거나 창이 낮을 때: 머리글을 줄여 읽을 자리를 남김 */
+  .window .body > :last-child:not(.foot) { margin-bottom: 1.3em; }
   @media (max-height: 420px) {
     .window { top: 8px; max-height: calc(100vh - 16px); }
     .shade + .window { inset: 8px; }
     .window .head { gap: 4px; padding-block: 8px; }
-    .window .meter { display: none; }
+    .window .verdict .icon { font-size: 1.6em; }
   }
   /* 400%까지 확대하면 머리글을 고정할 자리도 없음: 창 전체를 스크롤함 */
   @media (max-height: 260px) {
@@ -97,13 +109,35 @@ function icon(svg: string): HTMLSpanElement {
   return span;
 }
 
-/** 제목 붙은 목록 */
-function group(title: string, items: string[], cls: 'todo' | 'chips' | 'points'): HTMLElement {
-  const ul = el(cls === 'todo' ? 'ol' : 'ul', undefined, cls === 'todo' ? undefined : cls);
-  for (const item of items) ul.append(el('li', item));
-  const div = el('div', undefined, cls === 'todo' ? 'todo' : undefined);
-  div.append(el('h3', title), ul);
+/** 할 일. 번호를 붙여 크게 보여 줌 */
+function todo(title: string, items: string[]): HTMLElement {
+  const ol = el('ol');
+  for (const item of items) {
+    const { lead, rest } = splitAction(item);
+    const li = el('li', glue(lead));
+    if (rest) li.append(el('p', glue(rest)));
+    ol.append(li);
+  }
+  const div = el('div', undefined, 'todo');
+  div.append(el('h3', title), ol);
   return div;
+}
+
+/** '왜 이렇게 봤나요?': 누르면 까닭을 펼침 */
+function why(risk: Risk, content: HTMLElement[]): HTMLElement {
+  const details = el('details', undefined, 'why');
+  const inner = el('div');
+  inner.append(...content);
+  details.append(el('summary', pointsHeading(risk)), inner);
+  // 펼친 내용이 창 아래에 숨으면 눌러도 아무 일 없는 것처럼 보임 (components/ui.tsx showOpened와 같음)
+  details.addEventListener('toggle', () => details.open && void details.scrollIntoView({ block: 'nearest' }));
+  return details;
+}
+
+function list(items: string[], cls: 'chips' | 'points'): HTMLElement {
+  const ul = el('ul', undefined, cls);
+  for (const item of items) ul.append(el('li', glue(item)));
+  return ul;
 }
 
 let largeText = false;
@@ -124,14 +158,14 @@ let siteWarning: (() => void) | null = null;
  * - 화면을 가리는 '높음' 경고: 초점을 옮기고 창 안에 가둠 (block)
  */
 function mount(
-  /** none: 판정이 아닌 안내(오류) */
-  risk: Risk | 'none',
+  tone: Tone,
   title: string,
+  summary: string,
   takeFocus: boolean,
   block = false,
   /** 사이트 경고일 때만: 다른 창에 자리를 내준 뒤 다시 띄우는 함수 */
   reopen: (() => void) | null = null,
-): { head: HTMLDivElement; body: HTMLDivElement; verdict: HTMLDivElement; close: () => void; open: () => boolean } {
+): { body: HTMLDivElement; verdict: HTMLDivElement; close: () => void; open: () => boolean } {
   closeCurrent?.();
   const before = document.activeElement; // 거래 검사 버튼을 숨기면 초점이 사라지므로 그 전에 봄
   coverTradeButton(true);
@@ -142,7 +176,7 @@ function mount(
   // 페이지 CSS가 경고창을 숨기지 못하게 함 (요소에 직접 쓴 !important가 가장 셈)
   host.style.setProperty('all', 'initial', 'important');
   const shadow = host.attachShadow({ mode: 'closed' });
-  const box = el('div', undefined, `window result tone ${risk}${largeText ? ' large' : ''}`);
+  const box = el('div', undefined, `window result tone ${tone}${largeText ? ' large' : ''}`);
   box.setAttribute('role', takeFocus ? 'alertdialog' : 'alert');
   if (takeFocus) box.setAttribute('aria-modal', String(block));
 
@@ -150,15 +184,16 @@ function mount(
   const x = el('button', undefined, 'x');
   x.append(icon(ICONS.close));
   x.setAttribute('aria-label', '닫기');
-  brand.append(icon(ICONS.shield), el('span', 'Scam Shield'), x);
+  brand.append(el('span', 'Scam Shield'), x);
 
   const verdict = el('div', undefined, 'verdict');
   const heading = el('h2', title);
   heading.id = 'scam-shield-title';
   box.setAttribute('aria-labelledby', heading.id);
-  verdict.append(icon(risk === 'none' ? ICONS.caution : RISK_ICON[risk]), heading);
+  verdict.append(icon(TONE_ICON[tone]), heading);
   const head = el('div', undefined, 'head');
   head.append(brand, verdict);
+  if (summary) head.append(el('p', glue(summary), 'summary'));
   const body = el('div', undefined, 'body');
   body.tabIndex = -1; // 여기에 초점을 두어야 화살표 키로 스크롤됨
   box.append(head, body);
@@ -198,7 +233,7 @@ function mount(
       close();
     }
     if (e.key !== 'Tab' || !block) return;
-    const stops = [...box.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)')];
+    const stops = [...box.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), summary')].filter((n) => n.checkVisibility());
     const now = stops.indexOf(shadow.activeElement as HTMLElement);
     const next = e.shiftKey ? (now <= 0 ? stops.length - 1 : now - 1) : (now + 1) % stops.length;
     e.preventDefault();
@@ -229,19 +264,21 @@ function mount(
   dialog?.addEventListener('cancel', (e) => e.preventDefault()); // Esc는 onKey가 맡음
   window.addEventListener('keydown', onKey, true);
   closeCurrent = () => finish(true);
-  return { head, body, verdict, close, open: () => !done };
+  return { body, verdict, close, open: () => !done };
 }
 
 export interface UrlWarning {
   risk: Risk;
   reasons: string[];
   officialUrl: string | null;
+  /** 흉내 낸 곳의 이름. 알면 제목과 버튼에 씀 */
+  brand?: string;
   attribution: string[];
   advisoryUrl: string | null;
   learnMoreUrl: string | null;
   onIgnore: () => void;
   onHelp: () => void;
-  /** '경고가 틀렸어요' 신고. 결과 문구를 돌려줌 */
+  /** '잘못된 경고예요' 신고. 결과 문구를 돌려줌 */
   onFeedback: () => Promise<ReportOutcome>;
 }
 
@@ -279,7 +316,7 @@ function copyButton(text: string): HTMLButtonElement {
 
 /** 판정과 할 일을 읽은 뒤에 보이도록 할 일 아래에 둠 */
 function helpButton(open: () => void): HTMLButtonElement {
-  const button = el('button', HELP_LABEL, 'textlink brand');
+  const button = el('button', HELP_LABEL, 'rowlink');
   button.addEventListener('click', open);
   return button;
 }
@@ -330,7 +367,7 @@ function textLinks(links: TextLink[]): HTMLElement {
     strong.append(...breakable(name));
     dd.append(...breakable(front), strong);
     hosts.append(el('dt', LINK_KIND[kind]), dd);
-    if (note) hosts.append(el('dd', note, 'tip'));
+    if (note) hosts.append(el('dd', glue(note), 'tip'));
   }
   if (links.length > MAX_TEXT_LINKS) hosts.append(el('dd', `그 밖에 ${links.length - MAX_TEXT_LINKS}곳`, 'tip'));
   const div = el('div');
@@ -344,8 +381,9 @@ export function showSampleWarning(): void {
   const { body, close } = showUrlWarning(
     {
       risk: 'high',
-      reasons: ["'네이버' 이름이 들어 있지만 공식 도메인(naver.com)이 아닙니다"],
+      reasons: ["'네이버' 이름이 들어 있지만 공식 주소(naver.com)가 아닙니다"],
       officialUrl: 'https://naver.com',
+      brand: '네이버',
       attribution: [],
       advisoryUrl: null,
       learnMoreUrl: null,
@@ -359,7 +397,7 @@ export function showSampleWarning(): void {
   body.addEventListener(
     'click',
     (e) => {
-      if (!(e.target as Element).closest('a, button')) return;
+      if (!(e.target as Element).closest('a, button, summary')) return;
       e.preventDefault();
       e.stopPropagation();
       close();
@@ -375,20 +413,18 @@ export function showUrlWarning(
   const high = w.risk === 'high';
   const { body, close, open } = mount(
     w.risk,
-    high ? '위험한 사이트일 수 있습니다' : '이 사이트를 조심하세요',
+    high ? (w.brand && w.officialUrl ? `가짜 ${w.brand} 같습니다` : '위험한 사이트 같습니다') : '이 사이트를 조심하세요',
+    '비밀번호와 카드번호를 넣지 마세요',
     high,
     high,
     () => showUrlWarning(w, { host, port }),
   );
-  body.append(
-    el('p', '비밀번호·카드번호·인증번호를 입력하지 마세요.', 'summary'),
-    addressBox('지금 주소', host, port, w.officialUrl, '이 사이트'),
-  );
+  body.append(addressBox('지금 주소', host, port, w.officialUrl, '이 사이트'));
 
   // 안전한 쪽만 버튼으로 두고 '믿기'는 작은 글로 둠. 닫기는 위의 ×
   const row = el('div', undefined, 'row');
   if (w.officialUrl) {
-    const go = el('a', '공식 사이트로 이동', 'btn primary');
+    const go = el('a', openReal(w.brand), 'btn primary');
     go.href = w.officialUrl;
     row.append(go);
   }
@@ -398,7 +434,7 @@ export function showUrlWarning(
     row.append(back);
   }
   if (row.childElementCount) body.append(row);
-  body.append(group(pointsHeading(w.risk), w.reasons, 'points'), helpButton(w.onHelp));
+  body.append(why(w.risk, [list(w.reasons, 'points')]), helpButton(w.onHelp));
 
   const links = el('div', undefined, 'links');
   const ignore = el('button', '이 사이트 믿기', 'textlink');
@@ -422,11 +458,11 @@ export function showUrlWarning(
     no.focus();
   });
   if (high) {
-    const stay = el('button', '위험을 알고 계속 보기', 'textlink');
+    const stay = el('button', '위험을 알고 둘러보기', 'textlink');
     stay.addEventListener('click', close);
     links.append(stay);
   }
-  links.append(ignore, reportButton('경고가 틀렸어요', w.onFeedback));
+  links.append(ignore, reportButton(LINK_FEEDBACK_LABEL.false_positive, w.onFeedback));
   const foot = el('div', undefined, 'foot');
   foot.append(links, sourceNote(w.attribution, w.advisoryUrl, w.learnMoreUrl));
   body.append(foot);
@@ -441,27 +477,33 @@ export interface TextResultActions {
 }
 
 /** 판정 → 할 일 → 이유 순서. 확장 화면의 카드(components/ui.tsx)와 같은 구조 */
-export function showTextResult(r: TextCheckResult, links: TextLink[], actions: TextResultActions): () => void {
+export function showTextResult(r: TextCheckResult, links: TextLink[], actions: TextResultActions, { cut, llmError }: { cut?: boolean; llmError?: string } = {}): () => void {
   const unchecked = isUnchecked(r);
-  const { head, body, verdict, close } = mount(unchecked ? 'none' : r.risk, unchecked ? UNCHECKED_LABEL : RISK_LABEL[r.risk], true);
+  const { body, close } = mount(
+    unchecked ? 'none' : r.risk,
+    unchecked ? UNCHECKED_LABEL : RISK_LABEL[r.risk],
+    unchecked ? uncheckedSummary(r.summary) : r.summary,
+    true,
+  );
+  if (cut) body.append(el('p', glue(CUT_NOTE), 'note'));
+  if (r.reported_identifier) body.append(el('p', REPORTED_IDENTIFIER_NOTE, 'flag'));
+  if (r.actions.length) body.append(todo(actionsHeading(r.risk, unchecked), r.actions));
+  if (links.length) body.append(textLinks(links));
+  const reasons: HTMLElement[] = [];
+  if (r.signals.length) reasons.push(list(r.signals, 'chips'));
   if (showsScore(r.risk)) {
-    const score = el('span', '위험 점수 ', 'score');
+    const score = el('p', '위험 점수 ', 'score');
     score.append(el('b', String(r.score)), '/100');
-    verdict.append(score);
     const meter = el('div', undefined, 'meter');
     meter.setAttribute('role', 'img');
     meter.setAttribute('aria-label', scoreLabel(r.score));
     const fill = el('span');
     fill.style.width = `${r.score}%`;
     meter.append(fill);
-    head.append(meter);
+    const div = el('div');
+    div.append(score, meter);
+    reasons.push(div);
   }
-  body.append(el('p', unchecked ? uncheckedSummary(r.summary) : r.summary, 'summary'));
-  if (r.reported_identifier) body.append(el('p', REPORTED_IDENTIFIER_NOTE, 'flag'));
-  if (r.actions.length) body.append(group(actionsHeading(r.risk, unchecked), r.actions, 'todo'));
-  if (links.length) body.append(textLinks(links));
-  if (r.risk !== 'low') body.append(helpButton(actions.onHelp));
-  if (r.signals.length) body.append(group(pointsHeading(r.risk), r.signals, 'chips'));
   if (r.similar_cases.length) {
     const ul = el('ul', undefined, 'cases');
     for (const c of r.similar_cases) {
@@ -471,8 +513,10 @@ export function showTextResult(r: TextCheckResult, links: TextLink[], actions: T
     }
     const div = el('div');
     div.append(el('h3', '비슷한 실제 사례'), ul);
-    body.append(div);
+    reasons.push(div);
   }
+  if (reasons.length) body.append(why(r.risk, reasons));
+  if (r.risk !== 'low' || unchecked) body.append(helpButton(actions.onHelp));
   const buttons = el('div', undefined, 'links');
   // http 페이지에서는 크롬이 복사 기능을 막음
   if (navigator.clipboard) buttons.append(copyButton(resultText(r)));
@@ -481,6 +525,7 @@ export function showTextResult(r: TextCheckResult, links: TextLink[], actions: T
   const foot = el('div', undefined, 'foot');
   foot.append(buttons);
   if (actions.onReportIdentifiers) foot.append(el('p', REPORT_IDENTIFIER_NOTE, 'note'));
+  if (llmError) foot.append(el('p', llmFailed(llmError), 'note'));
   foot.append(sourceNote(r.attribution, r.advisory_url, null, r.llm_used ? `${LLM_NOTE} ` : ''));
   body.append(foot);
   return close;
@@ -492,17 +537,17 @@ export function showLinkResult(
   actions: Pick<TextResultActions, 'onHelp' | 'onFeedback'>,
 ): void {
   const { url, text, result: r } = outcome;
-  const { body } = mount(text.tone, text.title, true);
+  const { body } = mount(text.tone, text.title, text.summary, true);
   const { hostname, port } = new URL(url);
-  body.append(el('p', text.summary, 'summary'), addressBox('가는 주소', hostname, port, r.official_url, '이 링크'));
+  body.append(addressBox('가는 주소', hostname, port, r.official_url, '이 링크'));
   if (r.official_url) {
     const row = el('div', undefined, 'row');
-    const go = link('공식 사이트 열기', r.official_url);
+    const go = link(openReal(outcome.brand), r.official_url);
     go.className = 'btn primary';
     row.append(go);
     body.append(row);
   }
-  if (r.reasons.length) body.append(group(pointsHeading(r.risk), r.reasons.map((x) => x.message), 'points'));
+  if (r.reasons.length) body.append(why(r.risk, [list(r.reasons.map((x) => x.message), 'points')]));
   if (r.risk !== 'low') body.append(helpButton(actions.onHelp));
   const links = el('div', undefined, 'links');
   if (navigator.clipboard) links.append(copyButton(linkCopyText(outcome)));
@@ -512,23 +557,25 @@ export function showLinkResult(
   body.append(foot);
 }
 
+/** 답이 몇 초 걸릴 수 있어, 그동안 지킬 일을 먼저 적음 */
 const BUSY_NOTE = {
-  text: '고른 글을 사기 수법과 비교하고 있습니다. 전화·계좌번호는 가리고 보냅니다.',
-  link: '링크에 들어가지 않고 주소만 확인하고 있습니다.',
-  listing: '판매 글을 사기 수법과 비교하고 있습니다. 전화·계좌번호는 가리고 보냅니다.',
+  text: ['결과가 나올 때까지 돈을 보내거나 링크를 누르지 마세요.', '전화번호와 계좌번호는 가리고 보냅니다.'],
+  link: ['결과가 나올 때까지 이 링크를 열지 마세요.', '들어가지 않고 주소만 확인합니다.'],
+  listing: ['결과가 나올 때까지 돈을 보내지 마세요.', '전화번호와 계좌번호는 가리고 보냅니다.'],
 };
 
 /** 검사를 기다리는 동안. 결과나 오류 창이 이 자리를 대신함. 창을 닫는 함수를 돌려줌 */
 export function showBusy(kind: keyof typeof BUSY_NOTE = 'text'): () => void {
-  const { body, verdict, close } = mount('none', '검사 중…', false);
+  const { body, verdict, close } = mount('low', '검사 중…', '', false);
   verdict.firstElementChild?.replaceWith(el('span', undefined, 'spinner'));
-  body.append(el('p', BUSY_NOTE[kind]));
+  const [first, second] = BUSY_NOTE[kind];
+  body.append(el('p', first), el('p', second, 'note'));
   return close;
 }
 
 /** 확장이 업데이트되면 이미 열린 페이지의 검사 코드는 연결이 끊김. 새로고침해야 새 코드가 들어옴 */
 export function showStale(): void {
-  const { body } = mount('none', '새로고침이 필요합니다', true);
+  const { body } = notice('새로고침이 필요합니다');
   const reload = el('button', '이 페이지 새로고침', 'btn primary');
   reload.addEventListener('click', () => location.reload());
   const row = el('div', undefined, 'row');
@@ -536,10 +583,25 @@ export function showStale(): void {
   body.append(el('p', 'Scam Shield가 업데이트되어 이 페이지와 연결이 끊겼습니다. 새로고침하면 다시 쓸 수 있습니다.'), row);
 }
 
-export function showError(message: string): () => void {
-  const { body, close } = mount('none', '검사하지 못했습니다', true);
-  body.append(...message.split('\n').map((line) => el('p', line)));
+/** retry: '다시 검사'를 눌렀을 때. 다시 해도 소용없는 오류에는 넘기지 않음 */
+export function showError(message: string, retry?: () => void): () => void {
+  const { body, close } = notice('검사하지 못했습니다');
+  body.append(...message.split('\n').map((line) => el('p', glue(line))));
+  if (retry) {
+    const again = el('button', '다시 검사', 'btn primary');
+    again.addEventListener('click', retry);
+    const row = el('div', undefined, 'row');
+    row.append(again);
+    body.append(row);
+  }
   return close;
+}
+
+/** 판정이 아닌 안내. 방패 대신 느낌표만 둠 */
+function notice(title: string): ReturnType<typeof mount> {
+  const opened = mount('none', title, '', true);
+  opened.verdict.firstElementChild?.replaceWith(icon(ICONS.caution));
+  return opened;
 }
 
 const TRADE_ID = 'scam-shield-trade';
@@ -554,10 +616,12 @@ function coverTradeButton(on: boolean): void {
 const TRADE_STYLE = `
   :host { all: initial; }
   .wrap { position: fixed; right: 16px; bottom: 88px; z-index: 2147483646; display: flex; align-items: center; gap: 4px;
-    font-size: 14px; line-height: 1.4; }
-  .wrap.large { font-size: 18px; }
+    font-size: 16px; line-height: 1.4; }
+  .wrap.large { font-size: 19px; }
   .ss .btn.check { min-height: 0; padding: 10px 16px; border: 1px solid transparent; border-radius: 999px;
     box-shadow: 0 4px 14px rgba(15, 23, 42, .28); }
+  /* 페이지 바탕색을 알 수 없어, 어느 색 위에서도 보이게 흰 줄과 어두운 줄을 겹침 */
+  .ss .btn:focus-visible { outline: 3px solid #0f1b33; outline-offset: 3px; box-shadow: 0 0 0 3px #fff, 0 0 0 9px #fff; }
   .check .icon { font-size: 1.15em; }
   .ss .btn.hide { width: 32px; min-height: 32px; padding: 0; border: 1px solid transparent; border-radius: 999px;
     color: var(--ss-text-muted); box-shadow: 0 1px 6px rgba(15, 23, 42, .25); }

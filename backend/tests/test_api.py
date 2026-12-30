@@ -1,3 +1,4 @@
+import re
 import time
 
 import pytest
@@ -79,7 +80,24 @@ def test_check_text_rejects_long_input(client):
 def test_rate_limit_returns_429(client):
     for _ in range(20):
         client.post("/v1/check/url", json={"url": "https://example.org"})
-    assert client.post("/v1/check/url", json={"url": "https://example.org"}).status_code == 429
+    blocked = client.post("/v1/check/url", json={"url": "https://example.org"})
+    assert blocked.status_code == 429
+    assert "1분 뒤" in blocked.json()["detail"]
+
+
+def test_day_limit_does_not_say_wait_a_minute(client):
+    from app.config import get_settings
+
+    settings = get_settings().model_copy(update={"rate_limit_per_day": 2})
+    app.dependency_overrides[get_settings] = lambda: settings
+    try:
+        for _ in range(2):
+            assert client.post("/v1/check/url", json={"url": "https://example.org"}).status_code == 200
+        blocked = client.post("/v1/check/url", json={"url": "https://example.org"})
+    finally:
+        del app.dependency_overrides[get_settings]
+    assert blocked.status_code == 429
+    assert "내일" in blocked.json()["detail"]
 
 
 def test_ip_limit_applies_across_made_up_install_ids():
@@ -228,11 +246,11 @@ def test_housing_and_call_topics_get_matching_actions(client):
     [
         (
             "[○○구청] 고객님 명의 도용 의심 건이 확인되었습니다. 금융자산 보호를 위해 검수 절차가 필요합니다",
-            "문자나 전화가 알려 준",
+            "알려 준 번호 말고",
         ),
         (
             "폰 렌탈 대출 가능합니다. 최신폰 개통하셔서 기계는 저희가 가져가고 현금 바로 지급",
-            "휴대폰 렌탈·개통을 대가로",
+            "내 이름으로 휴대폰을",
         ),
     ],
 )
@@ -245,8 +263,8 @@ def test_new_tactics_get_their_own_advice(client, text, first_words):
 @pytest.mark.parametrize(
     ("text", "first_words"),
     [
-        ("엘리베이터 관리비 QR 찍었더니 은행 로그인 화면 나오고 OTP까지 입력하래요", "붙어 있는 QR 대신"),
-        ("친구가 갑자기 상품권 필요하다고 핀번호 보내 달래", "상품권 핀번호를 보내는 것은"),
+        ("엘리베이터 관리비 QR 찍었더니 은행 로그인 화면 나오고 OTP까지 입력하래요", "붙어 있는 QR로 돈을 내지"),
+        ("친구가 갑자기 상품권 필요하다고 핀번호 보내 달래", "상품권 핀번호를 보내지 마세요"),
     ],
 )
 def test_qr_and_gift_pin_scams_get_their_own_advice(client, text, first_words):
@@ -297,7 +315,7 @@ def test_mail_credential_phishing_gets_its_own_advice(client):
         },
     ).json()
     assert body["risk"] != "low"
-    assert body["actions"][0].startswith("메일 속 링크·첨부로 로그인하지 말고")
+    assert body["actions"][0].startswith("메일 속 링크·첨부로 로그인하지 마세요")
 
 
 def test_family_word_alone_does_not_ask_the_llm():
@@ -324,7 +342,7 @@ def test_link_lure_quoted_without_the_address_asks_the_llm():
     [
         (
             "미션 3단계부터는 선결제 미션이라 본인 돈으로 먼저 구매하시고 수수료 포함해서 돌려받는 구조예요",
-            "먼저 돈을 내게 하는",
+            "돈을 내지 마세요",
         ),
         ("제 삼촌이 홍콩 거래소 내부자라 이 시간에만 들어가면 무조건 올라요", "내부 정보·수익 보장을"),
     ],
@@ -339,7 +357,7 @@ def test_fake_government_payout_gets_its_own_advice(client):
     text = "고유가 피해지원금 신청 대상자 선정 카드 번호와 유효기간 입력하시면 포인트로 즉시 충전됩니다"
     body = client.post("/v1/check/text", json={"text": text}).json()
     assert body["risk"] != "low"
-    assert body["actions"][0].startswith("정부 지원금·환급금은 수수료를 받지 않고")
+    assert body["actions"][0].startswith("수수료나 카드 번호·주민번호를 보내지 마세요")
 
 
 @pytest.mark.parametrize(
@@ -412,8 +430,8 @@ def test_card_photo_ask(client, text, expected):
 @pytest.mark.parametrize(
     ("text", "first"),
     [
-        ("아이템 판매 대금 출금하려면 보안 수수료 5만원을 먼저 결제하세요", "묶인 돈을 출금하려면"),
-        ("계정 사려면 문화상품권 핀번호로 30만원어치 먼저 보내 주세요", "상품권 핀번호를 보내는 것은"),
+        ("아이템 판매 대금 출금하려면 보안 수수료 5만원을 먼저 결제하세요", "출금 수수료를 먼저 내지 마세요"),
+        ("계정 사려면 문화상품권 핀번호로 30만원어치 먼저 보내 주세요", "상품권 핀번호를 보내지 마세요"),
     ],
 )
 def test_game_trade_advice(client, text, first):
@@ -426,7 +444,7 @@ def test_refund_remote_app_gets_its_own_advice(client):
     text = "음악 스트리밍 해지하시려면 상담원이 화면 공유로 도와드릴게요 팀뷰어 설치하고 접속 번호 알려 주세요"
     body = client.post("/v1/check/text", json={"text": text}).json()
     assert body["risk"] != "low"
-    assert body["actions"][0].startswith("구독 해지·환불은")
+    assert body["actions"][0].startswith("원격 앱은 설치하지 말고")
 
 
 def test_school_fee_and_apk_get_their_own_advice(client):
@@ -444,7 +462,7 @@ def test_school_fee_and_apk_get_their_own_advice(client):
 
 def test_land_and_lotto_get_their_own_advice(client):
     for text, first_words in (
-        ("개발 예정지 토지 지분을 평당 30만원에 나눠 드려요 3년 안에 5배 오른다고 보장합니다", "땅값 상승을"),
+        ("개발 예정지 토지 지분을 평당 30만원에 나눠 드려요 3년 안에 5배 오른다고 보장합니다", "계약 전에 개발 계획을"),
         ("로또 1등 예상 번호 적중 보장 VIP 회원 가입비 99만원 내시면 매주 보내 드립니다", "로또 번호는"),
     ):
         body = client.post("/v1/check/text", json={"text": text}).json()
@@ -507,7 +525,7 @@ def test_sns_account_scam_gets_its_own_advice(client):
     text = "인스타그램 공식 인증 배지 발급 대상으로 선정되셨습니다 심사비 5만원 결제 후 배지가 활성화됩니다"
     body = client.post("/v1/check/text", json={"text": text}).json()
     assert body["risk"] != "low"
-    assert body["actions"][0].startswith("인증 배지·저작권"), body["actions"]
+    assert body["actions"][0].startswith("문자·DM 속 링크로 로그인하지"), body["actions"]
 
 
 def test_arrears_scam_gets_its_own_advice(client):
@@ -521,14 +539,14 @@ def test_car_takeover_scam_gets_its_own_advice(client):
     text = "명의 이전 없이 그냥 타시면 됩니다 서류 필요 없고 현금 800만원에 넘겨요"
     body = client.post("/v1/check/text", json={"text": text}).json()
     assert body["risk"] != "low"
-    assert body["actions"][0].startswith("리스·할부 승계는"), body["actions"]
+    assert body["actions"][0].startswith("명의를 넘기기 전에는"), body["actions"]
 
 
 def test_sangjo_and_full_prepay_scams_get_their_own_advice(client):
     for text, first_words in (
         (
             "가입하신 상조 회사가 폐업해서 저희가 인수했습니다 계약 이관 비용 35만원 납부하셔야 보장이 유지됩니다",
-            "상조 회사",
+            "문자를 보고 이관 비용을",
         ),
         ("스드메 패키지 오늘까지만 반값이에요 전액 선입금하셔야 이 가격 확정됩니다", "오늘만 싸다며"),
     ):
@@ -643,12 +661,12 @@ def test_summary_and_advice_fit_the_scam():
     ("text", "word", "action"),
     [
         ("급하게 돈 좀 빌려줄 수 있어?", "돈을 보내", "원래 알던 번호로 전화"),
-        ("이거 봐봐 https://abcshop.kr/item/3", "링크", "모르면 누르지"),
+        ("이거 봐봐 https://abcshop.kr/item/3", "링크", "모르면 링크를 누르지"),
         ("상세 내용 앱 설치 후 확인 바랍니다", "앱을 설치", "공식 홈페이지"),
     ],
 )
 def test_undecided_text_says_what_to_check(client, text, word, action):
-    """모르는 사람이 보낸 링크에는 '평소 쓰던 연락처로 확인하세요' 말고 그 상황에 맞는 안내"""
+    """모르는 사람이 보낸 링크에는 '원래 알던 번호로 확인하세요' 말고 그 상황에 맞는 안내"""
     body = client.post("/v1/check/text", json={"text": text}).json()
     assert body["unchecked"] and body["risk"] == "low"
     assert word in body["summary"] and action in body["actions"][0]
@@ -731,3 +749,36 @@ def test_threat_to_spread_a_recording(client):
     assert risk("영상통화 녹화본 가지고 있습니다. 지인들한테 뿌리기 전에 연락 주세요") != "low"
     assert risk("청첩장 사진 친구들한테 뿌리기 전에 오타 있나 봐줘") == "low"
     assert risk("행사 영상 퍼뜨리기 전에 자막 한 번 더 확인하자") == "low"
+
+
+@pytest.mark.parametrize(
+    ("text", "action"),
+    [
+        (
+            "콘서트 티켓 양도합니다 정가에 드려요 카톡 아이디 tick2026 으로 연락주세요 입금 순서대로 보내드려요",
+            "먼저 입금하지 마세요",
+        ),
+        (
+            "[해외결제] 899,000원 승인완료 (AMAZON) 본인 아닐 경우 고객센터 1588-0000 으로 즉시 연락바랍니다",
+            "개인정보를 보내지 마세요",
+        ),
+        ("공모주 청약 대행 해드려요 증거금 저희 계좌로 보내주시면 배정 물량 2배 보장", "수익을 장담하는 투자"),
+    ],
+)
+def test_no_link_advice_without_link(client, text, action):
+    """링크가 없는 글에는 링크 안내 대신 돈·정보를 보내지 말라는 안내"""
+    body = client.post("/v1/check/text", json={"text": text}).json()
+    assert body["risk"] != "low"
+    assert any(action in a for a in body["actions"]), body["actions"]
+    assert not any("링크" in a for a in body["actions"]), body["actions"]
+
+
+def test_every_advice_line_says_what_to_do():
+    """확장은 안내에서 '~하세요' 문장을 굵게 먼저 보여 줌. 설명만 있는 안내는 할 일이 보이지 않음"""
+    from app import pipeline as p
+
+    lines = [a for actions in [*p.ACTIONS.values(), *p.TOPIC_ACTIONS.values()] for a in actions]
+    lines += [a for _, actions in p.NO_LINK.values() for a in actions]
+    lines += [a for *_, actions in [*p.SITUATIONS, *p.CODE_SITUATIONS, p.OTHER_IMPERSONATION] for a in actions]
+    lines += p.SPAM_ACTIONS
+    assert [a for a in lines if not re.search(r"세요(\.|$)", a)] == []

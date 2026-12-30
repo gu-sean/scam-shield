@@ -1,16 +1,19 @@
 /** 확장 화면(팝업, 안내, 설정, 파일 검사)이 함께 쓰는 부품. 모양은 assets/ui.css */
 import { Fragment, type ReactNode, type Ref, useState } from 'react';
 import { browser } from 'wxt/browser';
-import type { Risk } from '@/lib/api';
+import type { Risk, SimilarCase } from '@/lib/api';
 import {
   actionsHeading,
   AUTO_NOTE,
   COPIED,
   COPY_FAILED,
+  CUT_NOTE,
   COPY_LABEL,
   FEEDBACK_LABEL,
   isUnchecked,
   LINK_FEEDBACK_LABEL,
+  llmFailed,
+  openReal,
   pointsHeading,
   REPORT_IDENTIFIER_LABEL,
   REPORT_IDENTIFIER_NOTE,
@@ -19,13 +22,16 @@ import {
   RISK_LABEL,
   scoreLabel,
   showsScore,
+  splitAction,
+  glue,
+  type Tone,
   UNCHECKED_LABEL,
   uncheckedSummary,
 } from '@/lib/copy';
 import { shownHost } from '@/lib/domain';
-import { HELP_LABEL, helpPath, type Situation } from '@/lib/help';
+import { helpLabel, helpPath, type Situation } from '@/lib/help';
 import { hostOf } from '@/lib/history';
-import { ICONS, RISK_ICON } from '@/lib/icons';
+import { ICONS, TONE_ICON } from '@/lib/icons';
 import { LINK_KIND, linkCopyText, type LinkOutcome, MAX_TEXT_LINKS, type TextLink } from '@/lib/link';
 import type { Message, ReportReply, TextCheckOutcome } from '@/lib/messages';
 
@@ -124,92 +130,146 @@ export function TextReports({ outcome }: { outcome: TextCheckOutcome }) {
         )}
       </div>
       {outcome.identifiers.length > 0 && <p className="note">{REPORT_IDENTIFIER_NOTE}</p>}
+      {outcome.llmError && <p className="note">{llmFailed(outcome.llmError)}</p>}
     </div>
   );
 }
 
-/** 피해 대처 화면을 새 탭에서 열기 */
-export function HelpLink({ situation = 'money' }: { situation?: Situation }) {
+/** 피해 대처 화면을 새 탭에서 열기. row: 결과와 첫 화면의 한 줄 */
+export function HelpLink({ situation = 'money', row }: { situation?: Situation; row?: boolean }) {
   return (
     <button
       type="button"
-      className="textlink brand"
+      className={row ? 'rowlink' : 'textlink brand'}
       onClick={() => void browser.tabs.create({ url: browser.runtime.getURL(helpPath(situation)) })}
     >
-      {HELP_LABEL}
+      {helpLabel(situation)}
     </button>
+  );
+}
+
+function Action({ text }: { text: string }) {
+  const { lead, rest } = splitAction(text);
+  return (
+    <li>
+      {glue(lead)}
+      {rest && <p>{glue(rest)}</p>}
+    </li>
+  );
+}
+
+/** 판정 머리. 페이지 위 창(lib/ui.ts mount)과 같은 구조 */
+function Head({ tone, name, title, summary }: { tone: Tone; name?: string; title: string; summary?: string }) {
+  return (
+    <div className="head">
+      {name && <p className="card-title">{name}</p>}
+      <div className="verdict">
+        <Icon svg={TONE_ICON[tone]} />
+        <h2>{title}</h2>
+      </div>
+      {summary && <p className="summary">{glue(summary)}</p>}
+    </div>
   );
 }
 
 export interface VerdictProps {
   risk: Risk;
   score: number;
+  /** 여러 결과를 함께 보여 줄 때 무엇의 결과인지 */
   title?: string;
+  /** 판정 문구를 따로 정할 때 (파일) */
+  label?: string;
   summary?: string;
   /** 서버가 판단하지 못했다고 알린 글 */
   unchecked?: boolean;
   flag?: string;
+  /** 긴 글이라 가운데는 검사하지 못했는지 */
+  cut?: boolean;
   /** 짧은 꼬리표(chips) 또는 문장(list) */
   points: string[];
   pointStyle: 'chips' | 'list';
   actions: string[];
   /** 글 속 링크가 실제로 가는 곳 */
   links?: TextLink[];
-  /** '이미 피해를 봤다면'에서 먼저 보여 줄 상황 */
+  cases?: SimilarCase[];
+  /** '이미 보냈어요'에서 먼저 보여 줄 상황 */
   help?: Situation;
+  /** 판정 바로 아래: 검사한 글 */
+  asked?: ReactNode;
   /** 신고 버튼, 출처, 주의 문구 */
   children?: ReactNode;
   ref?: Ref<HTMLElement>;
 }
 
+/** 펼친 내용이 화면 아래에 숨으면 눌러도 아무 일 없는 것처럼 보이므로 따라 내려감 */
+export const showOpened = ({ currentTarget: details }: { currentTarget: HTMLDetailsElement }) => {
+  if (details.open) void details.scrollIntoView({ block: 'nearest' });
+};
+
 /** 판정 → 할 일 → 이유 순서. 페이지 위 결과 창(lib/ui.ts)과 같은 구조 */
-export function VerdictCard({ risk, score, title, summary, unchecked: told, flag, points, pointStyle, actions, links = [], help, children, ref }: VerdictProps) {
+export function VerdictCard({ risk, score, title, label, summary, unchecked: told, flag, cut, points, pointStyle, actions, links = [], cases = [], help, asked, children, ref }: VerdictProps) {
   const unchecked = isUnchecked({ risk, summary: summary ?? '', unchecked: told });
-  const label = unchecked ? UNCHECKED_LABEL : RISK_LABEL[risk];
+  const tone = unchecked ? 'none' : risk;
+  const verdict = unchecked ? UNCHECKED_LABEL : (label ?? RISK_LABEL[risk]);
   return (
-    <section ref={ref} className={`result tone ${unchecked ? 'none' : risk}`} tabIndex={-1} aria-label={`검사 결과: ${label}`}>
-      <div className="head">
-        {title && <p className="card-title">{title}</p>}
-        <div className="verdict">
-          <Icon svg={unchecked ? ICONS.caution : RISK_ICON[risk]} />
-          <h2>{label}</h2>
-          {showsScore(risk) && (
-            <span className="score">
-              위험 점수 <b>{score}</b>/100
-            </span>
-          )}
-        </div>
-        {showsScore(risk) && (
-          <div className="meter" role="img" aria-label={scoreLabel(score)}>
-            <span style={{ width: `${score}%` }} />
-          </div>
-        )}
-      </div>
+    <section ref={ref} className={`result tone ${tone}`} tabIndex={-1} aria-label={`검사 결과: ${verdict}`}>
+      <Head tone={tone} name={title} title={verdict} summary={summary && (unchecked ? uncheckedSummary(summary) : summary)} />
+      {asked}
       <div className="body">
-        {summary && <p className="summary">{unchecked ? uncheckedSummary(summary) : summary}</p>}
+        {cut && <p className="note">{glue(CUT_NOTE)}</p>}
         {flag && <p className="flag">{flag}</p>}
         {actions.length > 0 && (
           <div className="todo">
             <h3>{actionsHeading(risk, unchecked)}</h3>
             <ol>
               {actions.map((a) => (
-                <li key={a}>{a}</li>
+                <Action key={a} text={a} />
               ))}
             </ol>
           </div>
         )}
         {links.length > 0 && <TextLinks links={links} />}
-        {risk !== 'low' && <HelpLink situation={help} />}
-        {points.length > 0 && (
-          <div>
-            <h3>{pointsHeading(risk)}</h3>
-            <ul className={pointStyle === 'chips' ? 'chips' : 'points'}>
-              {points.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          </div>
+        {(showsScore(risk) || points.length > 0 || cases.length > 0) && (
+          <details className="why" onToggle={showOpened}>
+            <summary>{pointsHeading(risk)}</summary>
+            <div>
+              {points.length > 0 && (
+                <ul className={pointStyle === 'chips' ? 'chips' : 'points'}>
+                  {points.map((p) => (
+                    <li key={p}>{glue(p)}</li>
+                  ))}
+                </ul>
+              )}
+              {showsScore(risk) && (
+                <div>
+                  <p className="score">
+                    위험 점수 <b>{score}</b>/100
+                  </p>
+                  <div className="meter" role="img" aria-label={scoreLabel(score)}>
+                    <span style={{ width: `${score}%` }} />
+                  </div>
+                </div>
+              )}
+              {cases.length > 0 && (
+                <div>
+                  <h3>비슷한 실제 사례</h3>
+                  <ul className="cases">
+                    {cases.map((c) => (
+                      <li key={c.url}>
+                        <a href={c.url} target="_blank" rel="noopener noreferrer">
+                          {c.title}
+                        </a>
+                        <p className="excerpt">"{c.excerpt}"</p>
+                        <p className="note">출처: {c.source}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </details>
         )}
+        {risk !== 'low' || unchecked ? <HelpLink row situation={help} /> : null}
         {children}
       </div>
     </section>
@@ -240,7 +300,7 @@ function TextLinks({ links }: { links: TextLink[] }) {
                 {breakable(front)}
                 <b className={kind === 'fake' ? 'now' : undefined}>{breakable(name)}</b>
               </dd>
-              {note && <dd className="tip">{note}</dd>}
+              {note && <dd className="tip">{glue(note)}</dd>}
             </Fragment>
           );
         })}
@@ -251,22 +311,16 @@ function TextLinks({ links }: { links: TextLink[] }) {
 }
 
 /** 링크 검사 결과. 페이지 위 창(lib/ui.ts showLinkResult)과 같은 구조 */
-export function LinkCard({ outcome, title, ref }: { outcome: LinkOutcome; title?: string; ref?: Ref<HTMLElement> }) {
+export function LinkCard({ outcome, title, asked, ref }: { outcome: LinkOutcome; title?: string; asked?: ReactNode; ref?: Ref<HTMLElement> }) {
   const { url, text, result: r } = outcome;
   const { hostname, port } = new URL(url);
   const [front, name] = shownHost(hostname);
   const kind = r.risk === 'low' ? 'false_negative' : 'false_positive';
   return (
     <section ref={ref} className={`result tone ${text.tone}`} tabIndex={-1} aria-label={`검사 결과: ${text.title}`}>
-      <div className="head">
-        {title && <p className="card-title">{title}</p>}
-        <div className="verdict">
-          <Icon svg={text.tone === 'none' ? ICONS.caution : RISK_ICON[text.tone]} />
-          <h2>{text.title}</h2>
-        </div>
-      </div>
+      <Head tone={text.tone} name={title} title={text.title} summary={text.summary} />
+      {asked}
       <div className="body">
-        <p className="summary">{text.summary}</p>
         <dl className="hosts">
           <dt>가는 주소</dt>
           <dd>
@@ -285,20 +339,22 @@ export function LinkCard({ outcome, title, ref }: { outcome: LinkOutcome; title?
         </dl>
         {r.official_url && (
           <a className="btn primary" href={r.official_url} target="_blank" rel="noopener noreferrer">
-            공식 사이트 열기
+            {openReal(outcome.brand)}
           </a>
         )}
         {r.reasons.length > 0 && (
-          <div>
-            <h3>{pointsHeading(r.risk)}</h3>
-            <ul className="points">
-              {r.reasons.map((x) => (
-                <li key={x.code}>{x.message}</li>
-              ))}
-            </ul>
-          </div>
+          <details className="why" onToggle={showOpened}>
+            <summary>{pointsHeading(r.risk)}</summary>
+            <div>
+              <ul className="points">
+                {r.reasons.map((x) => (
+                  <li key={x.code}>{glue(x.message)}</li>
+                ))}
+              </ul>
+            </div>
+          </details>
         )}
-        {r.risk !== 'low' && <HelpLink situation="info" />}
+        {r.risk !== 'low' && <HelpLink row situation="info" />}
         <div className="foot">
           <div className="links">
             <CopyResult text={linkCopyText(outcome)} />

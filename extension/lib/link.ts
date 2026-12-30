@@ -1,7 +1,7 @@
 /** 링크 검사(우클릭, 팝업에 붙여넣은 링크, 사진 속 QR)의 결과 문구. 아직 들어가기 전임 */
 import type { Risk, UrlCheckResult } from './api';
 import type { Brand } from './brands';
-import { AUTO_NOTE } from './copy';
+import { AUTO_NOTE, type Tone } from './copy';
 import { analyzeUrl, extractHost, isOfficial, type LocalSignal } from './domain';
 import { cleanText } from './mask';
 import { qrUrl } from './ocr-text';
@@ -13,8 +13,7 @@ const SHORTENERS = new Set([
 ]);
 
 export interface LinkText {
-  /** none: 판정하지 않은 회색 창 */
-  tone: Risk | 'none';
+  tone: Tone;
   title: string;
   summary: string;
 }
@@ -86,6 +85,8 @@ export interface LinkOutcome {
   url: string;
   text: LinkText;
   result: UrlCheckResult;
+  /** 공식 주소가 있을 때 그 회사 이름 */
+  brand?: string;
 }
 
 /** 가족·지인에게 알릴 글. 채팅에서 눌리는 링크가 되지 않게 사이트 이름만, 점을 [.]로 바꿔 적음 */
@@ -102,7 +103,7 @@ export function onlyLink(text: string): string | null {
 
 export function linkText(url: string, risk: Risk, brands: Brand[]): LinkText {
   const host = extractHost(url);
-  if (risk === 'high') return { tone: risk, title: '위험한 링크일 수 있습니다', summary: '이 링크에 들어가지 마세요.' };
+  if (risk === 'high') return { tone: risk, title: '위험한 링크 같습니다', summary: '이 링크에 들어가지 마세요.' };
   if (risk === 'caution')
     return { tone: risk, title: '이 링크를 조심하세요', summary: '들어가지 말고, 필요하면 공식 앱이나 검색으로 직접 찾아가세요.' };
   // naver.me는 네이버가 운영하지만 어디로든 보낼 수 있으므로 공식 주소보다 먼저 봄
@@ -110,8 +111,8 @@ export function linkText(url: string, risk: Risk, brands: Brand[]): LinkText {
     return { tone: 'none', title: '어디로 가는지 알 수 없습니다', summary: '짧게 줄인 주소라 진짜 주소가 보이지 않습니다. 모르는 사람이 보냈다면 들어가지 마세요.' };
   const official = brands.find((b) => isOfficial(host, b));
   if (official)
-    return { tone: 'low', title: `${official.name} 공식 주소입니다`, summary: '주소만 확인했습니다. 다른 사람이 올린 글의 내용까지 믿을 수 있다는 뜻은 아닙니다.' };
-  return { tone: 'low', title: '경고할 점을 찾지 못했습니다', summary: '안전을 보장하지는 않습니다. 비밀번호나 카드번호를 묻는다면 주소를 다시 확인하세요.' };
+    return { tone: 'official', title: `${official.name} 공식 주소입니다`, summary: '주소만 확인했습니다. 다른 사람이 올린 글의 내용까지 믿을 수 있다는 뜻은 아닙니다.' };
+  return { tone: 'low', title: '경고할 점을 못 찾았습니다', summary: '안전을 보장하지는 않습니다. 비밀번호나 카드번호를 묻는다면 주소를 다시 확인하세요.' };
 }
 
 /** 서버에 묻지 못했을 때: 확장의 규칙에 걸린 링크는 '주의'로 알림. 걸린 것이 없으면 null (안전하다고 말하지 않음) */

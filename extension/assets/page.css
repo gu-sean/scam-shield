@@ -1,9 +1,9 @@
 /* 탭으로 여는 화면(안내, 설정, 사진·녹음·파일 검사)의 공통 틀 */
 body {
   margin: 0;
-  font-size: 16px;
-  line-height: 1.65;
-  background: var(--ss-bg-subtle);
+  font-size: 17px;
+  line-height: 1.6;
+  background: var(--ss-surface);
 }
 
 body.large {
@@ -19,21 +19,10 @@ main {
   padding: 2.5em 1.25em 3.5em;
 }
 
-.hero {
-  display: flex;
-  gap: 1.1em;
-  align-items: flex-start;
-}
-
-.hero img {
-  flex: none;
-  width: 3.5em;
-  height: 3.5em;
-}
-
 h1 {
-  font-size: 1.65em;
+  font-size: 1.85em;
   line-height: 1.3;
+  letter-spacing: -0.045em;
 }
 
 .lead {
@@ -44,14 +33,12 @@ h1 {
 main > section > h2,
 form > h2 {
   margin-bottom: 0.6em;
-  font-size: 1.15em;
+  font-size: 1.25em;
+  letter-spacing: -0.03em;
 }
 
 .card {
-  padding: 0.4em 1.2em;
-  border: 1px solid var(--ss-border);
-  border-radius: var(--ss-radius);
-  background: var(--ss-surface);
+  border-block: 1px solid var(--ss-border);
 }
 
 .card > * + * {
@@ -78,7 +65,7 @@ input[type='text'],
 textarea {
   width: 100%;
   padding: 0.6em 0.8em;
-  border: 1px solid var(--ss-control);
+  border: 2px solid var(--ss-control);
   border-radius: var(--ss-radius-sm);
   background: var(--ss-surface);
   color: var(--ss-text);
@@ -109,9 +96,19 @@ textarea:read-only {
   main {
     padding-top: 1.5em;
   }
+}
 
-  .hero {
-    flex-direction: column;
-    gap: 0.6em;
-  }
+.card :is(.switch, .setting-row) {
+  font-weight: 600;
+}
+
+.card small {
+  font-weight: 400;
+}
+
+/* 긴 설명의 마지막 줄에 짧은 말만 남지 않게 */
+p,
+li,
+dd {
+  text-wrap: pretty;
 }

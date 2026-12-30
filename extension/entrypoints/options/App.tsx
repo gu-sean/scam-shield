@@ -107,14 +107,11 @@ export default function App() {
 
   return (
     <main>
-      <header className="hero">
-        <img src="/icon/128.png" alt="" />
-        <div>
-          <h1>내 AI 키 연결</h1>
-          <p className="lead">
-            선택 기능입니다. 연결하면 규칙만으로 가르기 어려운 글을 AI가 문맥까지 보고 한 번 더 판단합니다.
-          </p>
-        </div>
+      <header>
+        <h1>내 AI 키 연결</h1>
+        <p className="lead">
+          선택 기능입니다. 연결하면 규칙만으로 가르기 어려운 글을 AI가 문맥까지 보고 한&nbsp;번&nbsp;더 판단합니다.
+        </p>
       </header>
 
       <section aria-labelledby="state-title">

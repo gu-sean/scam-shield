@@ -22,6 +22,13 @@ export interface CurrentSite extends SiteState {
 /** 경고한 탭의 방패 아이콘 설명 (다른 주소로 옮기면 크롬이 지움) */
 export const tabTitle = (risk: Risk) => `Scam Shield · ${RISK_LABEL[risk]}`;
 
+/** 크롬이 확장을 들여보내지 않는 사이트. 새로고침해도 검사할 수 없음 */
+const CLOSED = /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)(\/|$)/;
+
+/** 새로고침해도 검사하지 못했을 때 (서버가 멈춤, 확장이 들어갈 수 없는 화면). 같은 안내를 되풀이하지 않음 */
+export const afterReload = <T extends SiteState>(site: T | null): T | null =>
+  site?.kind === 'unchecked' ? { ...site, title: '검사하지 못했습니다', note: '의심되면 주소를 아래에 붙여넣으세요' } : site;
+
 export function siteState(
   url: string,
   /** 그 페이지의 자동 검사 결과. null이면 검사하지 않음 */
@@ -29,17 +36,17 @@ export function siteState(
   settings: Settings,
   brands: Brand[],
 ): SiteState | null {
-  if (!/^https?:/.test(url)) return null;
+  if (!/^https?:/.test(url) || CLOSED.test(url)) return null;
   const host = extractHost(url);
   const of = (kind: SiteState['kind'], title: string, note: string): SiteState => ({ host, kind, title, note });
   const official = brands.find((b) => isOfficial(host, b));
-  if (official) return of('official', `${official.name} 공식 사이트`, '공식 주소 목록에 있습니다');
-  if (settings.allowlist.includes(host)) return of('trusted', '믿기로 한 사이트', '자동 검사를 하지 않습니다');
-  if (risk === 'high') return of('high', '위험한 사이트일 수 있습니다', '비밀번호·카드번호를 입력하지 마세요');
-  if (risk === 'caution') return of('caution', '조심해야 할 사이트입니다', '비밀번호·카드번호를 입력하지 마세요');
-  if (!settings.autoCheck) return of('off', '검사하지 않았습니다', '사이트 자동 검사가 꺼져 있습니다');
+  if (official) return of('official', `${official.name} 공식 사이트입니다`, '공식 주소 목록에 있습니다');
+  if (settings.allowlist.includes(host)) return of('trusted', '믿기로 한 사이트', '위험해도 경고하지 않습니다');
+  if (risk === 'high') return of('high', '위험한 사이트 같습니다', '비밀번호와 카드번호를 넣지 마세요');
+  if (risk === 'caution') return of('caution', '이 사이트를 조심하세요', '비밀번호와 카드번호를 넣지 마세요');
+  if (!settings.autoCheck) return of('off', '검사하지 않았습니다', '위험한 사이트 경고가 꺼져 있습니다');
   if (!risk) return of('unchecked', '아직 검사하지 않았습니다', '새로고침하면 검사합니다');
-  return of('clear', '경고할 점을 찾지 못했습니다', '안전을 보장하지는 않습니다');
+  return of('clear', '경고할 점을 못 찾았습니다', '안전을 보장하지는 않습니다');
 }
 
 export async function currentSite(settings: Settings): Promise<CurrentSite | null> {

@@ -19,17 +19,40 @@
   padding: 2.6em 1.2em;
   border: 2px dashed var(--ss-control);
   border-radius: var(--ss-radius);
-  background: var(--ss-surface);
+  background: var(--ss-bg-subtle);
   text-align: center;
   cursor: pointer;
 }
 
 .drop .icon {
-  padding: 0.4em;
-  border-radius: var(--ss-radius);
-  background: var(--ss-brand-bg);
   color: var(--ss-brand);
-  font-size: 1.8em;
+  font-size: 2.4em;
+}
+
+.drop strong {
+  font-size: 1.2em;
+}
+
+/* 무엇을 넣을 수 있는지 */
+.accepts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
+  gap: 1em;
+  padding: 0;
+  list-style: none;
+}
+
+.accepts li {
+  padding-top: 0.6em;
+  border-top: 3px solid var(--ss-brand);
+  color: var(--ss-text-muted);
+  font-size: 0.94em;
+}
+
+.accepts strong {
+  display: block;
+  color: var(--ss-text);
+  font-size: 1.1em;
 }
 
 .drop small {
@@ -47,8 +70,7 @@
 }
 
 .drop.again .icon {
-  padding: 0.25em;
-  font-size: 1.3em;
+  font-size: 1.6em;
 }
 
 .drop:hover,
@@ -146,8 +168,25 @@
   overflow-y: auto;
 }
 
-.photos .preview {
+.shot {
+  position: relative;
   flex: none;
+  max-width: 100%;
+}
+
+/* 사진 위의 QR 번호. 어떤 사진 위에서도 보이게 흰 테를 두름 */
+.mark {
+  position: absolute;
+  width: 1.8em;
+  height: 1.8em;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #1b3a6b;
+  color: #fff;
+  font-weight: 700;
+  line-height: calc(1.8em - 4px);
+  text-align: center;
+  translate: -50% -50%;
 }
 
 .preview {
@@ -185,6 +224,12 @@
   font-weight: 600;
 }
 
+/* 오래 걸릴 때 덧붙이는 안내 */
+.slow {
+  margin-top: 0.5em;
+  color: var(--ss-text-muted);
+}
+
 .retry {
   align-self: flex-start;
 }
@@ -193,6 +238,15 @@
   display: flex;
   flex-direction: column;
   gap: 1em;
+}
+
+/* 화면을 옮길 때 위의 "결과가 3개입니다"까지 보이게 */
+.results .result {
+  scroll-margin-top: 4em;
+}
+
+.count {
+  font-weight: 600;
 }
 
 .saved-model {

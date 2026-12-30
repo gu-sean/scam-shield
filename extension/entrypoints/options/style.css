@@ -19,12 +19,12 @@
 }
 
 .state.on {
-  border-color: var(--ss-low-line);
-  background: var(--ss-low-bg);
+  border-color: var(--ss-ok-line);
+  background: var(--ss-ok-bg);
 }
 
 .state.on::before {
-  background: var(--ss-low);
+  background: var(--ss-ok);
 }
 
 .state span {

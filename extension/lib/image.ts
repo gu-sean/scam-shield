@@ -5,11 +5,11 @@
 import { browser } from 'wxt/browser';
 import type { Gray, Stacked } from './ocr-flat';
 import { densest, inkiness, MAX_PIXELS, NO_INK, ocrScale, tidyOcr } from './ocr-text';
+import { type QrMark, qrMarks, readQrs } from './qr';
 
 export interface ImageText {
   text: string;
-  /** QR 코드에 든 내용 그대로. 없으면 null */
-  qr: string | null;
+  qrs: QrMark[];
 }
 
 const asset = (path: string) => browser.runtime.getURL(`/ocr/${path}` as never);
@@ -25,7 +25,7 @@ function grayOf(canvas: HTMLCanvasElement): Gray {
 /** 줄 찾기에 쓸 시간. 넘으면 원래 그림을 읽힘 */
 const STACK_MS = 20_000;
 
-/** null: 글로 보이는 줄이 없음, 'late': 시간이 모자라 알 수 없음 */
+/** null: 글로 보이는 줄이 없음, 'noise': 잔무늬이거나 빽빽한 문서, 'late': 시간이 모자라 알 수 없음 */
 type Found = Stacked | 'noise' | 'late' | null;
 
 function stackLines(image: Gray, hint?: number): Promise<Found> {
@@ -83,11 +83,14 @@ const CLEARLY = 10;
 /** 어느 방향으로도 이만큼 미덥게 읽히지 않으면 풍경 같은 글 없는 사진임 (글 사진은 바른 방향에서 79 이상) */
 const SOME = 50;
 
-function busiest(canvas: HTMLCanvasElement): HTMLCanvasElement {
+/** 잔무늬인지 빽빽한 문서인지 가를 때 읽는 조각. 문서를 읽는 시간이 거의 늘지 않게 작게 함 */
+const GLIMPSE = 400; // 무늬는 미더움 29, 흐리거나 기운 문서도 64 이상
+
+function busiest(canvas: HTMLCanvasElement, side = PROBE): HTMLCanvasElement {
   const { data, width, height } = grayOf(canvas);
   const out = document.createElement('canvas');
-  out.width = Math.min(PROBE, width);
-  out.height = Math.min(PROBE, height);
+  out.width = Math.min(side, width);
+  out.height = Math.min(side, height);
   const [x, y] = densest(data, width, height, out.width, out.height);
   out.getContext('2d')!.drawImage(canvas, -x, -y);
   return out;
@@ -141,19 +144,19 @@ export async function readImage(
 
   const { default: jsQR } = await import('jsqr');
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const found = jsQR(pixels.data, pixels.width, pixels.height);
-  if (found) {
-    // QR 무늬를 글자로 잘못 읽지 않게 지움
-    const { topLeftCorner: a, topRightCorner: b, bottomRightCorner: c, bottomLeftCorner: d } = found.location;
-    ctx.filter = 'none';
+  const codes = await readQrs(jsQR, pixels.data, pixels.width, pixels.height, signal);
+  const qrs = qrMarks(codes, pixels.width, pixels.height);
+  // QR 무늬를 글자로 잘못 읽지 않게 지움
+  ctx.filter = 'none';
+  for (const { corners } of codes) {
     ctx.beginPath();
-    for (const p of [a, b, c, d]) ctx.lineTo(p.x, p.y);
+    for (const p of corners) ctx.lineTo(p.x, p.y);
     ctx.fill();
   }
 
   // 글자 테두리가 하나도 없는 사진은 인식 엔진을 부르지 않음
   const gray = grayOf(canvas);
-  if (inkiness(gray.data, gray.width, gray.height) < NO_INK) return { text: '', qr: found?.data || null };
+  if (inkiness(gray.data, gray.width, gray.height) < NO_INK) return { text: '', qrs };
 
   const stacking = stacked(canvas); // 인식 엔진을 불러오는 동안 함께 함
   let again = false;
@@ -177,9 +180,11 @@ export async function readImage(
     const noise = picked === 'noise';
     const lines = typeof picked === 'string' ? null : picked;
     const read = async (what: HTMLCanvasElement, ms: number) => (await within(Promise.race([worker.recognize(what), stopped]), ms))?.data ?? null;
+    // 잔무늬 같으면 가장 빽빽한 작은 조각을 먼저 읽어 봄. 글이 아니면 전체를 읽어도 버릴 글자뿐임
+    if (noise && ((await read(busiest(canvas, GLIMPSE), UNLIKELY_MS))?.confidence ?? 0) < SOME) return { text: '', qrs };
     let data = await read(lines ?? canvas, picked ? FIRST_MS : UNLIKELY_MS);
     // 잔무늬를 억지로 읽은 글자는 버림
-    if (!data || (noise && data.confidence < SOME)) return { text: '', qr: found?.data || null };
+    if (!data || (noise && data.confidence < SOME)) return { text: '', qrs };
     const until = performance.now() + EXTRA_MS;
     const left = () => until - performance.now();
     let upright = true;
@@ -192,7 +197,7 @@ export async function readImage(
       const sure: number[] = [];
       for (const quarter of [0, 1, 2, 3]) {
         const tried = await read(turned(piece, quarter), left());
-        if (!tried) return { text: tidyOcr(data.text), qr: found?.data || null };
+        if (!tried) return { text: tidyOcr(data.text), qrs };
         sure.push(tried.confidence);
         if (sure[0]! >= 100 - CLEARLY) break; // 바로 선 글이 또렷하면 돌린 쪽이 이길 수 없음
       }
@@ -208,7 +213,7 @@ export async function readImage(
       const plain = await read(canvas, left());
       if (plain && plain.confidence > data.confidence) data = plain;
     }
-    return { text: tidyOcr(data.text), qr: found?.data || null };
+    return { text: tidyOcr(data.text), qrs };
   } finally {
     await worker.terminate();
   }

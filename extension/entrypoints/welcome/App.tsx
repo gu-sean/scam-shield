@@ -23,7 +23,7 @@ const USES = [
     icon: ICONS.image,
     title: '사진·녹음·파일',
     how: '누를 때만',
-    text: '방패 아이콘 → "사진·녹음·파일 검사"에서 캡처, 통화 녹음, 받은 파일을 고르세요.',
+    text: '방패 아이콘을 눌러 사진, 녹음, 파일 가운데 하나를 고르세요. 이 컴퓨터 안에서만 읽습니다.',
   },
   {
     icon: ICONS.cart,
@@ -54,32 +54,18 @@ export default function App() {
   if (!settings) return null;
   return (
     <main>
-      <header className="hero">
-        <img src="/icon/128.png" alt="" />
-        <div>
-          <h1>{GUIDE ? 'Scam Shield 사용법' : 'Scam Shield를 설치했습니다'}</h1>
-          <p className="lead">
-            피싱 사이트, 가족·지인 사칭, 중고거래 사기를 알아보도록 돕습니다. 자동 판단이라 틀릴 수 있으니 돈을 보내기
-            전에는 공식 경로로 한 번 더 확인하세요.
-          </p>
-        </div>
+      <header>
+        <h1>{GUIDE ? 'Scam Shield 사용법' : 'Scam Shield를 설치했습니다'}</h1>
+        <p className="lead">
+          피싱 사이트, 가족·지인 사칭, 중고거래 사기를 알아보도록 돕습니다. 자동 판단이라 틀릴&nbsp;수&nbsp;있으니 돈을 보내기
+          전에는 공식 경로로 한&nbsp;번&nbsp;더 확인하세요.
+        </p>
       </header>
 
       <section>
-        <h2>이런 것을 검사합니다</h2>
-        <ul className="uses">
-          {USES.map((u) => (
-            <li key={u.title}>
-              <Icon svg={u.icon} />
-              <div>
-                <strong>{u.title}</strong> <span className="how">{u.how}</span>
-                <p>{u.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <h2>먼저 두 가지만 해 두세요</h2>
         <p className="pin">
-          <Icon svg={ICONS.shield} />
+          <Icon svg={ICONS.logo} />
           <span>
             <strong>방패 아이콘을 꺼내 두세요.</strong> 주소창 오른쪽 퍼즐 아이콘을 누르고 Scam Shield 옆의 핀을 누르면 늘
             보입니다.
@@ -101,6 +87,21 @@ export default function App() {
             경고 미리 보기
           </button>
         </div>
+      </section>
+
+      <section>
+        <h2>이런 것을 검사합니다</h2>
+        <ul className="uses">
+          {USES.map((u) => (
+            <li key={u.title}>
+              <Icon svg={u.icon} />
+              <div>
+                <strong>{u.title}</strong> <span className="how">{u.how}</span>
+                <p>{u.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
         <p className="helped">
           돈을 보냈거나 정보를 알려 준 뒤에도 할 수 있는 일이 있습니다. <HelpLink />
         </p>
@@ -114,7 +115,7 @@ export default function App() {
             hint="끄면 사이트 주소를 전혀 보내지 않습니다"
             onChange={() => void update({ autoCheck: !settings.autoCheck })}
           >
-            사이트 자동 검사
+            위험한 사이트 경고
           </Switch>
           {settings.autoCheck && (
             <Switch
@@ -127,22 +128,22 @@ export default function App() {
           )}
           <Switch
             checked={settings.largeText}
-            hint="경고창과 검사 결과를 크게 보여 줍니다"
+            hint="결과와 경고를 더 크게 보여 줍니다"
             onChange={() => void update({ largeText: !settings.largeText })}
           >
             큰 글씨
           </Switch>
           <Switch
             checked={settings.tradeButton}
-            hint="번개장터·중고나라·당근 글에 보여 줍니다"
+            hint="번개장터·중고나라·당근 글에 띄웁니다"
             onChange={() => void update({ tradeButton: !settings.tradeButton })}
           >
-            "이 거래 검사" 버튼
+            중고거래 검사 버튼
           </Switch>
           <div className="setting-row">
             <span>
-              AI 정밀 판정
-              <small>내 AI 키를 연결하면 애매한 글을 한 번 더 판단합니다</small>
+              내 AI 키 연결
+              <small>내 AI 키를 연결하면 애매한 글을 한&nbsp;번&nbsp;더 판단합니다</small>
             </span>
             <button type="button" className="btn small" onClick={() => void browser.runtime.openOptionsPage()}>
               연결하기
@@ -167,7 +168,7 @@ export default function App() {
             </thead>
             <tbody>
               <Row
-                name="사이트 자동 검사"
+                name="위험한 사이트 경고"
                 sent="가짜 주소 규칙 등에 걸린 사이트의 주소"
                 kept="걸리지 않은 사이트의 주소(방문 기록)"
               />
@@ -186,16 +187,16 @@ export default function App() {
               <Row
                 name="글 검사"
                 note="누를 때만"
-                sent="전화·계좌·카드·주민등록번호와 이메일을 가린 글, 전화·계좌번호의 해시. 위험한 글에 있던 번호의 해시는 7일 동안 세어 다음 검사에 참고합니다"
+                sent="전화·계좌·카드·주민등록번호와 이메일을 가린 글과 전화·계좌번호를 바꾼 값(해시). 위험한 글에 있던 번호는 바꾼 값을 7일 동안 세어 다음 검사에 참고합니다"
                 kept="가리기 전의 글. 보낸 글도 저장하지 않습니다"
               />
               <Row
                 name="사진·녹음·파일 검사"
                 note="고를 때만"
-                sent="검사를 누른 글(번호 가림)과 QR 속 주소, 파일의 지문(해시)과 수상한 점"
+                sent="검사를 누른 글(번호 가림)과 QR 속 주소, 파일을 바꾼 값(해시)과 수상한 점"
                 kept="사진, 녹음, 파일"
               />
-              <Row name="신고" note="누를 때만" sent="신고한 글(번호 가림)이나 사이트 주소, 번호의 해시" kept="번호 자체" />
+              <Row name="신고" note="누를 때만" sent="신고한 글(번호 가림)이나 사이트 주소, 번호를 바꾼 값(해시)" kept="번호 자체" />
               <Row
                 name="내 AI 키"
                 note="연결했을 때만"

@@ -54,7 +54,7 @@ const DOC_EXT = words(
   'pdf doc docx docm xls xlsx xlsm ppt pptx pptm hwp hwpx txt rtf csv odt ods jpg jpeg png gif bmp webp heic svg mp3 m4a wav mp4 mov avi mkv',
 );
 const IMAGE_EXT = words('jpg jpeg png gif bmp webp heic');
-const MAX_TAR = 4 * 1024 * 1024;
+const MAX_TAR = 64 * 1024 * 1024;
 const ARCHIVE_EXT = words('zip rar 7z alz egg tar gz tgz iso img cab lzh lha');
 const OFFICE_EXT = words('doc docx docm xls xlsx xlsm ppt pptx pptm hwp hwpx rtf odt ods');
 const WEB_EXT = words('html htm shtml xhtml mht mhtml svg');
@@ -273,7 +273,7 @@ async function alzEntries(file: Blob): Promise<Listed[] | null> {
   return out.length ? out : null;
 }
 
-/** TAR(.tar, .tar.gz): 파일마다 512바이트 머리에 이름이 그대로 있음. 앞의 4MB까지만 봄 */
+/** TAR(.tar, .tar.gz): 파일마다 512바이트 머리에 이름이 그대로 있음. 앞의 64MB까지만 봄 */
 async function tarEntries(file: Blob): Promise<Listed[] | null> {
   let b = await bytesOf(file, 0, MAX_TAR);
   if (startsWith(b, 0x1f, 0x8b)) {
@@ -286,10 +286,11 @@ async function tarEntries(file: Blob): Promise<Listed[] | null> {
     parts.reduce((at, part) => (b.set(part, at), at + part.length), 0);
   }
   if (String.fromCharCode(...b.subarray(257, 262)) !== 'ustar') return null;
-  const out: Listed[] = [];
+  const out: Listed[] & { cut?: boolean } = [];
   const text = (from: number, length: number) => new TextDecoder().decode(b.subarray(from, from + length)).split('\0')[0]!;
   let long = '';
-  for (let p = 0; p + 512 <= b.length && b[p] && out.length < MAX_LISTED; ) {
+  let p = 0;
+  while (p + 512 <= b.length && b[p] && out.length < MAX_LISTED) {
     const size = parseInt(text(p + 124, 12).trim() || '0', 8);
     if (!(size >= 0)) break;
     const type = String.fromCharCode(b[p + 156]!);
@@ -302,6 +303,7 @@ async function tarEntries(file: Blob): Promise<Listed[] | null> {
     }
     p += 512 + Math.ceil(size / 512) * 512;
   }
+  out.cut = b.length >= MAX_TAR && p + 512 > b.length;
   return out;
 }
 
@@ -310,7 +312,7 @@ const named = (read: (file: Blob) => Promise<string[] | null>) => async (file: B
 /** 둘 다 첫 바이트로는 알 수 없음 */
 const isoOrTar = async (file: Blob) => (await named(isoNames)(file)) ?? tarEntries(file);
 
-function archiveSignals(files: Listed[]): FileSignal[] {
+function archiveSignals(files: Listed[] & { cut?: boolean }, most = MAX_LISTED): FileSignal[] {
   const out: FileSignal[] = [];
   const inner = files.filter((e) => isRunnable(extensions(e.name)[1]));
   if (inner.some((e) => APP_EXT.has(extensions(e.name)[1]))) out.push('ARCHIVE_APK');
@@ -319,6 +321,8 @@ function archiveSignals(files: Listed[]): FileSignal[] {
   if (inner.some((e) => EXE_EXT.has(extensions(e.name)[1]) || (few && SCRIPT_EXT.has(extensions(e.name)[1])))) out.push('ARCHIVE_RUNNABLE');
   if (inner.some((e) => disguisedName(e.name))) out.push('DISGUISED_NAME');
   if (inner.some((e) => e.encrypted) || files.some((e) => e.encrypted && !e.name)) out.push('ENCRYPTED_ARCHIVE');
+  // 앞부분만 보고 '의심할 점 없음'이라 하지 않음. 다른 신호가 있으면 그것을 알리는 것으로 넉넉함
+  if (!out.length && (files.cut || files.length >= most)) out.push('ARCHIVE_UNSEEN');
   return out;
 }
 
@@ -485,7 +489,7 @@ export async function inspectFile(file: Blob, name: string): Promise<FileFacts> 
       if (entries && (await loadsRemote(file, entries))) signals.add('OFFICE_REMOTE');
     } else if (ext !== 'jar') {
       kind = 'archive';
-      for (const s of entries ? archiveSignals(files) : (['ARCHIVE_UNSEEN'] as const)) signals.add(s);
+      for (const s of entries ? archiveSignals(files, MAX_ENTRIES) : (['ARCHIVE_UNSEEN'] as const)) signals.add(s);
     }
   } else if (magic === 'ole') {
     kind = ext === 'msi' ? 'exe' : 'office';
@@ -495,7 +499,7 @@ export async function inspectFile(file: Blob, name: string): Promise<FileFacts> 
     const head = await bytesOf(file, 0, 4);
     const read = head[0] === 0x52 ? rarEntries : head[0] === 0x41 ? alzEntries : head[0] === 0x37 ? sevenZipEntries : head[0] === 0x4d ? named(cabNames) : head[2] === 0x2d ? named(lzhNames) : isoOrTar;
     const listed = await read(file).catch(() => null);
-    for (const s of listed ? archiveSignals(listed) : (['ARCHIVE_UNSEEN'] as const)) signals.add(s);
+    for (const s of listed ? archiveSignals(listed, read === sevenZipEntries ? Infinity : MAX_LISTED) : (['ARCHIVE_UNSEEN'] as const)) signals.add(s);
   } else if (kind === 'pdf') {
     for (const s of pdfSignals(await textOf(file))) signals.add(s);
   } else if (magic === null && WEB_EXT.has(ext)) {

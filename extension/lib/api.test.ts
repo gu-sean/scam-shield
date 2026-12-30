@@ -7,7 +7,8 @@ describe('errorMessage', () => {
   it('서버 오류 번호를 그대로 보여 주지 않는다', () => {
     expect(errorMessage(new ApiError(500, 'Internal Server Error'), true)).toContain('서버에 문제');
     expect(errorMessage(new ApiError(404, ''), true)).toContain('서버에 문제');
-    expect(errorMessage(new ApiError(429, 'x'), true)).toContain('너무 많습니다');
+    expect(errorMessage(new ApiError(429, ''), true)).toContain('1분 뒤');
+    expect(errorMessage(new ApiError(429, '내일 다시 시도하세요.'), true)).toBe('내일 다시 시도하세요.');
     expect(errorMessage(new ApiError(400, '글이 비어 있습니다'), true)).toBe('글이 비어 있습니다');
   });
   it('인터넷 끊김, 늦은 답, 연결 실패를 구별한다', () => {

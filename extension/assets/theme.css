@@ -2,74 +2,70 @@
  * 디자인 값. 확장 화면은 그대로 불러오고, 페이지 위 창은 Shadow DOM 안에 넣음 (lib/ui.ts)
  * - 글자색: 배경과 대비 4.5:1 이상
  * - 조작부 테두리(--ss-control)·초점(--ss-focus): 3:1 이상
- * - -fill·-on: 판정 머리의 바탕과 글자. 위험할수록 진하게 칠함
+ * - -fill·-on: 판정 머리의 바탕과 글자. 초록(ok)은 공식 사이트와 설정 완료에만 씀
  */
 :root,
 :host {
   --ss-font: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  --ss-brand: #1f5fd6;
-  --ss-brand-hover: #1a4fb3;
-  --ss-brand-bg: #eaf1fd;
+  --ss-brand: #1b3a6b;
+  --ss-brand-hover: #12294e;
+  --ss-brand-bg: #e3ebf7;
+  --ss-brand-half: #c3d2e8;
   --ss-on-brand: #fff;
-  --ss-bg-subtle: #f4f6fa;
+  --ss-bg-subtle: #edf2f8;
   --ss-surface: #fff;
-  --ss-text: #1b1f27;
-  --ss-text-muted: #5b6372;
-  --ss-border: #dde2ea;
-  --ss-control: #838c9c;
-  --ss-focus: #1f5fd6;
-  --ss-shadow: 0 8px 28px rgba(15, 23, 42, 0.18), 0 1px 3px rgba(15, 23, 42, 0.08);
+  --ss-text: #13213a;
+  --ss-text-muted: #4c5a73;
+  --ss-border: #dfe5ee;
+  --ss-control: #7b8aa3;
+  --ss-focus: #2f6fdb;
+  --ss-shadow: 0 12px 40px rgba(13, 22, 38, 0.28), 0 1px 3px rgba(13, 22, 38, 0.12);
 
-  --ss-high: #c4231c;
-  --ss-high-fill: #c4231c;
+  --ss-high: #b81f1f;
+  --ss-high-fill: #b81f1f;
   --ss-high-on: #fff;
-  --ss-high-bg: #fdeceb;
-  --ss-high-line: #f3b7b3;
-  --ss-caution: #8a5100;
-  --ss-caution-fill: #ffd36b;
-  --ss-caution-on: #3d2600;
-  --ss-caution-bg: #fff4dc;
-  --ss-caution-line: #f2cf86;
-  --ss-low: #156c35;
-  --ss-low-fill: #e7f5ec;
-  --ss-low-on: #156c35;
-  --ss-low-bg: #e7f5ec;
-  --ss-low-line: #a9dbb9;
+  --ss-high-bg: #fcebea;
+  --ss-caution: #7d4a00;
+  --ss-caution-fill: #ffc94a;
+  --ss-caution-on: #3b2700;
+  --ss-caution-bg: #fff3d6;
+  --ss-ok: #14522f;
+  --ss-ok-bg: #e3f1e7;
+  --ss-ok-line: #a5cfb3;
+  --ss-unsure-fill: #dde4ee;
 
   --ss-radius: 12px;
-  --ss-radius-sm: 8px;
+  --ss-radius-sm: 10px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root,
   :host {
-    --ss-brand: #6b9eff;
-    --ss-brand-hover: #8fb5ff;
-    --ss-brand-bg: #22304d;
-    --ss-on-brand: #0d1526;
-    --ss-bg-subtle: #15181e;
-    --ss-surface: #1f232b;
-    --ss-text: #e7eaf0;
-    --ss-text-muted: #a3abb9;
-    --ss-border: #343a46;
-    --ss-control: #7b8496;
-    --ss-focus: #8fb5ff;
-    --ss-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+    --ss-brand: #a9c6f7;
+    --ss-brand-hover: #c6d9fa;
+    --ss-brand-bg: #22375c;
+    --ss-brand-half: #34507d;
+    --ss-on-brand: #0f1a2c;
+    --ss-bg-subtle: #1b2940;
+    --ss-surface: #111a2a;
+    --ss-text: #eaf0fa;
+    --ss-text-muted: #a9b6cc;
+    --ss-border: #2c3a52;
+    --ss-control: #7284a3;
+    --ss-focus: #a9c6f7;
+    --ss-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px #2c3a52;
 
-    --ss-high: #ff8f87;
-    --ss-high-fill: #a3211b;
+    --ss-high: #ff9d96;
+    --ss-high-fill: #a81d1d;
     --ss-high-on: #fff;
-    --ss-high-bg: #3a1f1f;
-    --ss-high-line: #6e302c;
-    --ss-caution: #ffc65c;
-    --ss-caution-fill: #644a10;
-    --ss-caution-on: #ffe3a6;
-    --ss-caution-bg: #3a2e16;
-    --ss-caution-line: #6b5322;
-    --ss-low: #7fd69c;
-    --ss-low-fill: #18322a;
-    --ss-low-on: #7fd69c;
-    --ss-low-bg: #18322a;
-    --ss-low-line: #2c5c43;
+    --ss-high-bg: #3a1d22;
+    --ss-caution: #ffce70;
+    --ss-caution-fill: #5a430c;
+    --ss-caution-on: #ffe2a0;
+    --ss-caution-bg: #382c12;
+    --ss-ok: #a6e3bd;
+    --ss-ok-bg: #17382a;
+    --ss-ok-line: #2f6148;
+    --ss-unsure-fill: #26354e;
   }
 }

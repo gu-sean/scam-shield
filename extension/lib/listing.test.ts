@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { buildListingText, cutTail, forListing, formatPrice, listingSite, productFromJsonLd } from './listing';
+import { COMMON_ACTIONS, buildListingText, cutTail, forListing, formatPrice, listingSite, productFromJsonLd } from './listing';
 import type { TextCheckResult } from './api';
 import { resultText } from './copy';
 
@@ -67,7 +67,7 @@ describe('판매 글 결과', () => {
   const got = (more: Partial<TextCheckResult>) =>
     forListing({
       risk: 'caution', score: 40, scam_type: null, summary: '맥락이 사기 수법과 비슷합니다', signals: [MODEL], similar_cases: [],
-      actions: ['보낸 사람에게 평소 쓰던 연락처로 직접 사실인지 확인하세요'], reported_identifier: false, llm_used: false, attribution: [],
+      actions: ['원래 알던 연락처로 보낸 사람에게 직접 물어보세요'], reported_identifier: false, llm_used: false, attribution: [],
       advisory_url: null, ...more,
     });
   it('AI 모델만 의심한 글은 경고도 안심도 하지 않는다', () => {
@@ -86,6 +86,13 @@ describe('판매 글 결과', () => {
   it('서버가 보내는 AI 모델 문구와 같다', () => {
     expect(readFileSync('../backend/app/pipeline.py', 'utf-8')).toContain(`"MODEL_RISKY": "${MODEL}"`);
   });
+  it('서버의 메시지용 기본 안내를 알아본다', () => {
+    const server = readFileSync('../backend/app/pipeline.py', 'utf-8');
+    const fallback = /None: \["([^"]+)"\]/.exec(server)?.[1] ?? '';
+    const impersonation = /OTHER_IMPERSONATION = \([^[]*\[\s*"([^"]+)"/.exec(server)?.[1] ?? '';
+    expect(fallback).toMatch(COMMON_ACTIONS);
+    expect(impersonation).toMatch(COMMON_ACTIONS);
+  });
   it('주제에 맞는 안내는 바꾸지 않는다', () => {
     expect(got({ risk: 'low', score: 0, signals: [], actions: ['계약금은 소유자 계좌로'] }).actions).toEqual(['계약금은 소유자 계좌로']);
   });
@@ -95,7 +102,9 @@ describe('forListing 안내', () => {
   const base = { risk: 'caution', score: 50, scam_type: null, summary: '', signals: ['자체 AI 모델: 사기 문장과 비슷함'], similar_cases: [], reported_identifier: false, llm_used: false };
   const first = (actions: string[]) => forListing({ ...base, actions } as unknown as Parameters<typeof forListing>[0]).actions[0];
   it('메시지용 안내는 거래 안내로 바꾸고, 집 계약 안내는 남긴다', () => {
-    expect(first(['돈이나 개인정보를 보내지 말고, 공식 대표번호로 확인하세요'])).toContain('안전결제');
+    expect(first(['돈이나 개인정보를 보내지 마세요. 공식 대표번호로 확인하세요'])).toContain('안전결제');
+    expect(first(['원래 알던 연락처로 보낸 사람에게 직접 물어보세요'])).toContain('안전결제');
+    expect(first(['보내기 전에 원래 알던 번호로 전화해 정말 그 사람이 부탁한 것인지 확인하세요'])).toContain('안전결제');
     expect(first(['수익을 장담하는 투자 권유는 사기이거나 불법입니다'])).toContain('안전결제');
     expect(first(['계약금·보증금은 소유자 계좌로만 보내세요'])).toContain('계약금');
   });

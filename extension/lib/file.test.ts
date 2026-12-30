@@ -241,6 +241,19 @@ describe('실제 프로그램으로 만든 압축 파일', () => {
     }
   });
 
+  it('tar.gz: 큰 파일 뒤에 숨긴 실행 파일도 찾는다', async () => {
+    const head = (name: string, size: number) => {
+      const b = new Uint8Array(512);
+      b.set(ascii(name));
+      b.set(ascii(size.toString(8).padStart(11, '0')), 124);
+      b.set(ascii('0'), 156);
+      b.set(ascii('ustar'), 257);
+      return b;
+    };
+    const big = 6 * 1024 * 1024;
+    const tar = Buffer.concat([head('photo.jpg', big), new Uint8Array(big), head('setup.exe', 0), new Uint8Array(1024)]);
+    expect((await inspect(new Uint8Array(gzipSync(tar)), 'a.tar.gz')).signals).toContain('ARCHIVE_RUNNABLE');
+  });
   it('tar: 긴 이름과 한글 이름도 읽는다', async () => {
     const block = (name: string, size: number, type: string) => {
       const b = new Uint8Array(512);
@@ -261,6 +274,25 @@ describe('실제 프로그램으로 만든 압축 파일', () => {
     expect((await inspect(new Uint8Array(tar), 'a.tar')).signals.sort()).toEqual(want);
     expect((await inspect(new Uint8Array(gzipSync(tar)), 'a.tgz')).signals.sort()).toEqual(want);
     expect((await inspect(new Uint8Array(gzipSync('메모')), 'a.gz')).signals).toEqual(['ARCHIVE_UNSEEN']);
+  });
+
+  it('목록을 끝까지 못 읽었으면 알림. 다른 신호가 있으면 덧붙이지 않음', async () => {
+    const tar = (names: string[], size = 0) => {
+      const out = new Uint8Array((names.length + 2) * 512);
+      names.forEach((name, i) => {
+        out.set(ascii(name), i * 512);
+        out.set(ascii(size.toString(8).padStart(11, '0')), i * 512 + 124);
+        out.set(ascii('ustar'), i * 512 + 257);
+      });
+      return out;
+    };
+    const many = Array.from({ length: 2100 }, (_, i) => `${i}.jpg`);
+    expect((await inspect(tar(many), 'a.tar')).signals).toEqual(['ARCHIVE_UNSEEN']);
+    expect((await inspect(tar(many.slice(0, 1900)), 'a.tar')).signals).toEqual([]);
+    expect((await inspect(tar(['a.apk', ...many]), 'a.tar')).signals).toEqual(['ARCHIVE_APK']);
+    const big = new Uint8Array(64 * 1024 * 1024 + 4096);
+    big.set(tar(['a.mp4'], 65 * 1024 * 1024));
+    expect((await inspect(big, 'a.tar')).signals).toEqual(['ARCHIVE_UNSEEN']);
   });
 });
 

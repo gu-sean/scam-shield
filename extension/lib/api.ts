@@ -84,14 +84,14 @@ const URL_WAIT_MS = 10_000;
 /** 화면에 보여 줄 오류 문구: 까닭과 할 일 */
 export function errorMessage(err: unknown, online = navigator.onLine): string {
   if (err instanceof ApiError) {
-    if (err.status === 429) return '검사 요청이 너무 많습니다. 잠시 후 다시 시도하세요.';
-    if (err.status < 500 && err.message) return err.message;
-    return '분석 서버에 문제가 생겼습니다. 잠시 후 다시 시도하세요.';
+    if (err.status < 500 && err.message) return err.message; // 한도 초과는 1분인지 하루인지 서버가 알려 줌
+    if (err.status === 429) return '한꺼번에 너무 많이 검사했습니다. 1분 뒤에 다시 시도하세요.';
+    return '검사 서버에 문제가 생겼습니다. 잠시 후 다시 시도하세요.';
   }
   if (!online) return '인터넷에 연결되어 있지 않습니다. 연결을 확인하고 다시 시도하세요.';
   if (err instanceof DOMException && err.name === 'TimeoutError')
-    return '분석 서버의 답이 너무 늦습니다. 잠시 후 다시 시도하세요.';
-  return '분석 서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요.';
+    return '검사 서버의 답이 너무 늦습니다. 잠시 후 다시 시도하세요.';
+  return '검사 서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요.';
 }
 
 async function request<T>(path: string, installId: string, body?: unknown, waitMs = WAIT_MS): Promise<T> {

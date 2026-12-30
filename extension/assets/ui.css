@@ -39,7 +39,7 @@
 }
 
 .ss .note {
-  font-size: 0.86em;
+  font-size: 0.88em;
   color: var(--ss-text-muted);
 }
 
@@ -49,8 +49,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.45em;
-  min-height: 2.6em;
-  padding: 0.45em 1.1em;
+  min-height: 3em;
+  padding: 0.5em 1.2em;
   border: 1px solid var(--ss-control);
   border-radius: var(--ss-radius-sm);
   background: var(--ss-surface);
@@ -91,9 +91,9 @@
 }
 
 .ss .btn.small {
-  min-height: 2.3em;
-  padding: 0.3em 0.85em;
-  font-size: 0.9em;
+  min-height: 2.6em;
+  padding: 0.35em 0.95em;
+  font-size: 0.94em;
 }
 
 .ss .btn.wide {
@@ -108,7 +108,7 @@
   background: none;
   color: var(--ss-text-muted);
   font: inherit;
-  font-size: 0.9em;
+  font-size: 0.94em;
   text-align: left;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -141,7 +141,7 @@
 .ss .switch small,
 .ss .setting-row small {
   display: block;
-  font-size: 0.86em;
+  font-size: 0.88em;
   color: var(--ss-text-muted);
 }
 
@@ -179,45 +179,44 @@
 }
 
 .ss .switch input:checked::after {
+  background: var(--ss-surface);
   transform: translate(1.1em, -50%);
 }
 
-/* 판정 카드 */
+/* 판정 색. low는 의심할 점이 없다는 뜻일 뿐이라 색을 쓰지 않음. 초록은 공식 사이트만 */
 .ss .tone {
-  --tone: var(--ss-low);
-  --tone-fill: var(--ss-low-fill);
-  --tone-on: var(--ss-low-on);
-  --tone-bg: var(--ss-low-bg);
-  --tone-line: var(--ss-low-line);
+  --tone: var(--ss-text);
+  --tone-fill: var(--ss-bg-subtle);
+  --tone-on: var(--ss-text);
+}
+
+.ss .tone.none {
+  --tone-fill: var(--ss-unsure-fill);
 }
 
 .ss .tone.caution {
   --tone: var(--ss-caution);
   --tone-fill: var(--ss-caution-fill);
   --tone-on: var(--ss-caution-on);
-  --tone-bg: var(--ss-caution-bg);
-  --tone-line: var(--ss-caution-line);
 }
 
 .ss .tone.high {
   --tone: var(--ss-high);
   --tone-fill: var(--ss-high-fill);
   --tone-on: var(--ss-high-on);
-  --tone-bg: var(--ss-high-bg);
-  --tone-line: var(--ss-high-line);
 }
 
-.ss .tone.none {
-  --tone: var(--ss-text);
-  --tone-bg: var(--ss-bg-subtle);
-  --tone-line: var(--ss-control);
-  --tone-fill: var(--ss-bg-subtle);
-  --tone-on: var(--ss-text);
+.ss .tone.official {
+  --tone: var(--ss-ok);
+  --tone-fill: var(--ss-ok-bg);
+  --tone-on: var(--ss-ok);
 }
 
+/* 결과: 판정 → 할 일 → 이유. 칸마다 상자를 두르지 않고 가는 줄로만 나눔 */
 .ss .result {
+  --side: 1.35em;
   overflow: hidden;
-  border: 1px solid var(--tone-line);
+  border: 1px solid var(--ss-border);
   border-radius: var(--ss-radius);
   background: var(--ss-surface);
 }
@@ -226,8 +225,8 @@
 .ss .head {
   display: flex;
   flex-direction: column;
-  gap: 0.6em;
-  padding: 0.9em 1.1em 1em;
+  gap: 0.55em;
+  padding: 1em var(--side) 1.2em;
   background: var(--tone-fill);
   color: var(--tone-on);
 }
@@ -239,8 +238,17 @@
 .ss .body {
   display: flex;
   flex-direction: column;
-  gap: 0.85em;
-  padding: 1em 1.1em 1.1em;
+  gap: 1.05em;
+  padding-top: 1.1em;
+}
+
+.ss .body > * {
+  margin-inline: var(--side);
+}
+
+/* 글자가 작은 만큼 늘려 다른 줄과 맞춤 */
+.ss .body > .note {
+  margin-inline: calc(var(--side) / 0.88);
 }
 
 .ss .result:focus {
@@ -248,103 +256,197 @@
 }
 
 .ss .card-title {
-  font-size: 0.86em;
+  font-size: 0.9em;
   font-weight: 600;
 }
 
 .ss .verdict {
   display: flex;
   align-items: center;
-  gap: 0.5em;
-  flex-wrap: wrap;
+  gap: 0.75em;
 }
 
-/* 아이콘과 한 줄에 두고, 좁으면 점수가 아랫줄로 감 */
 .ss .verdict h2 {
-  flex: 1 1 6em;
+  flex: 1;
   min-width: 0;
+  font-size: 1.5em;
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  text-wrap: balance; /* 한 글자만 다음 줄에 남지 않게 */
 }
 
 .ss .verdict .icon {
-  font-size: 1.7em;
-}
-
-.ss .verdict h2 {
-  font-size: 1.35em;
-  line-height: 1.3;
-}
-
-/* 점수만 쓰면 높을수록 좋은 것처럼 읽혀 '위험 점수'라고 밝힘 */
-.ss .score {
-  flex: none;
-  margin-left: auto;
-  font-size: 0.86em;
-}
-
-.ss .score b {
-  font-size: 1.5em;
-  font-variant-numeric: tabular-nums;
-}
-
-.ss .meter {
-  height: 8px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.ss .meter span {
-  display: block;
-  height: 100%;
-  background: currentColor;
+  font-size: 2.6em;
 }
 
 .ss .summary {
-  font-size: 1.07em;
-  font-weight: 700;
+  font-size: 1.05em;
+  font-weight: 600;
+  line-height: 1.45;
 }
 
 .ss .result h3 {
-  margin-bottom: 0.35em;
-  font-size: 0.93em;
+  margin-bottom: 0.6em;
+  font-size: 1em;
 }
 
 .ss .flag {
-  padding: 0.5em 0.8em;
+  padding: 0.6em 0.9em;
   border-radius: var(--ss-radius-sm);
   background: var(--ss-high-bg);
   color: var(--ss-high);
   font-weight: 600;
 }
 
-/* 할 일: 판정 다음으로 중요해 색 바탕으로 띄움 */
-.ss .todo {
-  padding: 0.7em 0.9em 0.8em;
-  border-radius: var(--ss-radius-sm);
-  background: var(--tone-bg);
+/* 할 일: 판정 다음으로 중요해 번호를 붙이고 크게 씀 */
+.ss .todo ol {
+  display: grid;
+  gap: 0.7em;
+  padding: 0;
+  counter-reset: todo;
+  list-style: none;
 }
 
-.ss .low .todo {
-  background: var(--ss-bg-subtle);
+.ss .todo li {
+  text-wrap: pretty; /* "누르지 / 마세요"처럼 끝말만 남지 않게 */
+  position: relative;
+  min-height: 1.7em;
+  padding: 0.1em 0 0 2.5em;
+  font-size: 1.05em;
+  font-weight: 600;
+  line-height: 1.45;
+  counter-increment: todo;
 }
 
-.ss .todo li::marker {
-  color: var(--tone);
-  font-weight: 700;
+.ss .todo li::before {
+  content: counter(todo);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  background: var(--tone-fill);
+  color: var(--tone-on);
+  line-height: 1.7;
+  text-align: center;
 }
 
-.ss .todo :is(ol, ul),
-.ss .points {
-  padding-left: 1.3em;
+/* 할 행동의 까닭 */
+.ss .todo li p {
+  margin-top: 0.15em;
+  color: var(--ss-text-muted);
+  font-size: 0.92em;
+  font-weight: 400;
 }
 
 /* 할 일이 하나면 번호 없음 */
 .ss .todo li:only-child {
-  margin-left: -1.3em;
+  padding-left: 0;
+}
+
+.ss .todo li:only-child::before {
+  content: none;
+}
+
+/* 누르면 펼치거나 옮겨 가는 한 줄 */
+.ss .rowlink,
+.ss .why > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  min-height: 3.3em;
+  padding: 0.5em var(--side);
+  border: 0;
+  border-top: 1px solid var(--ss-border);
+  background: none;
+  color: var(--ss-text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
   list-style: none;
 }
 
-.ss .todo li + li,
+.ss .rowlink {
+  width: 100%;
+}
+
+.ss .body > :is(.rowlink, .why) {
+  margin-inline: 0;
+}
+
+/* 줄끼리는 가는 줄 하나로만 나뉨 */
+.ss .body > :is(.rowlink, .why) + :is(.rowlink, .why, .foot) {
+  margin-top: -1.05em;
+}
+
+.ss .rowlink:hover,
+.ss .why > summary:hover {
+  background: var(--ss-bg-subtle);
+}
+
+.ss :is(.rowlink, .why > summary):focus-visible {
+  outline-offset: -3px;
+}
+
+.ss .rowlink::after {
+  content: '';
+  flex: none;
+  width: 0.55em;
+  height: 0.55em;
+  border: solid var(--ss-text-muted);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+.ss .why > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ss .why > summary::after {
+  content: '펼치기' / '';
+  flex: none;
+  color: var(--ss-text-muted);
+  font-weight: 600;
+}
+
+.ss .why[open] > summary::after {
+  content: '접기' / '';
+}
+
+.ss .why > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+  padding: 0.2em var(--side) 1.3em;
+}
+
+/* 점수만 쓰면 높을수록 좋은 것처럼 읽혀 '위험 점수'라고 밝힘 */
+.ss .score b {
+  font-size: 1.25em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ss .meter {
+  height: 8px;
+  margin-top: 0.3em;
+  border-radius: 999px;
+  background: var(--ss-border);
+  overflow: hidden;
+}
+
+.ss .meter span {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+}
+
+.ss .points {
+  padding-left: 1.3em;
+}
+
 .ss .points li + li {
   margin-top: 0.25em;
 }
@@ -394,10 +496,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 4px 12px;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: var(--ss-radius-sm);
-  background: var(--ss-bg-subtle);
+  margin-block: 0;
 }
 .ss .hosts dt {
   color: var(--ss-text-muted);
@@ -418,12 +517,24 @@
   font-size: 0.86em;
   word-break: keep-all;
 }
+/* 설명은 바로 위 주소의 것. 다음 주소와 띄워 헷갈리지 않게 함 */
+.ss .hosts .tip + dt,
+.ss .hosts .tip + dt + dd {
+  margin-top: 0.45em;
+}
+.ss .body p {
+  text-wrap: pretty;
+}
 .ss .foot {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.45em;
-  padding-top: 0.8em;
+  gap: 0.35em;
+}
+
+.ss .body > .foot {
+  margin-inline: 0;
+  padding: 0.6em var(--side) 1em;
   border-top: 1px solid var(--ss-border);
 }
 
@@ -461,8 +572,8 @@
 }
 
 .ss .alert.ok {
-  background: var(--ss-low-bg);
-  color: var(--ss-low);
+  background: var(--ss-ok-bg);
+  color: var(--ss-ok);
 }
 
 .ss .spinner {
@@ -498,7 +609,8 @@
     color: Highlight;
   }
 
-  .ss :is(.alert, .todo, .flag, .hosts) {
+  .ss :is(.alert, .flag, .meter),
+  .ss .todo li::before {
     border: 1px solid CanvasText;
   }
 

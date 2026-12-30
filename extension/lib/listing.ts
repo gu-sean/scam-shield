@@ -130,7 +130,7 @@ export function readListing(doc: Document): { text: string; sure: boolean } {
 
 const MODEL_SIGNAL = '자체 AI 모델: 사기 문장과 비슷함';
 /** 판매 글에는 맞지 않는 안내 (보낸 사람이 따로 없음) */
-const COMMON_ACTIONS = ['보낸 사람에게', '돈이나 개인정보를 보내지 말고'];
+export const COMMON_ACTIONS = /^(보내기 전에 )?(원래|평소) (알던|쓰던)|^보낸 사람에게|^돈이나 개인정보를 보내지/;
 const HOUSING_ACTION = '계약금';
 const LISTING_ACTIONS = [
   '앱 안의 채팅과 안전결제로만 거래하세요',
@@ -145,7 +145,7 @@ export function forListing(r: TextCheckResult): TextCheckResult {
     r.risk === 'caution' && !r.reported_identifier && r.signals.length > 0 && r.signals.every((s) => s === MODEL_SIGNAL);
   const first = r.actions[0] ?? '';
   // 모델만 의심한 글은 수법도 낱말로 짐작한 것이라, 집 계약 안내만 남기고 거래 안내로 바꿈
-  const common = COMMON_ACTIONS.some((a) => first.startsWith(a)) || (modelOnly && !first.startsWith(HOUSING_ACTION));
+  const common = COMMON_ACTIONS.test(first) || (modelOnly && !first.startsWith(HOUSING_ACTION));
   const actions = !first || common ? LISTING_ACTIONS : r.actions;
   if (!modelOnly && !isUnchecked(r)) return { ...r, actions };
   return {

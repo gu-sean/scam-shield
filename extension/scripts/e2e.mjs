@@ -89,9 +89,13 @@ function zip(name, data) {
 // 사진 검사용 '캡처': 문자 화면과 QR(https://naevr-login.localhost/, lib/ocr-text.test.ts와 같은 그림)
 const QR_ROWS =
   '1fcfe7f 1046b41 175025d 174b65d 174ee5d 1047741 1fd557f 10900 1df0fc4 1f091c1 8c4947 131db12 1fe7bcb a0d1c9 10f50e7 ea2b12 1553bf8 1131b 1fd9b5b 105bf1b 175f9fa 1745b3c 1750d91 1056d1a 1fd5b23'.split(' ');
-const QR_RECTS = QR_ROWS.flatMap((row, r) =>
-  [...parseInt(row, 16).toString(2).padStart(25, '0')].map((b, c) => (b === '1' ? `<rect x="${c}" y="${r}" width="1" height="1"/>` : '')),
+const qrRects = (rows) => rows.flatMap((row, r) =>
+  [...parseInt(row, 16).toString(2).padStart(rows.length, '0')].map((b, c) => (b === '1' ? `<rect x="${c}" y="${r}" width="1" height="1"/>` : '')),
 ).join('');
+const QR_RECTS = qrRects(QR_ROWS);
+// 진짜 주소의 QR: https://naver.com
+const REAL_QR =
+  '1fc87f 104441 175e5d 174e5d 17485d 104041 1fd57f 1b00 1df6c4 15b371 56d97 143312 ef528 1173 1fdb17 105830 175f09 174b98 175bd5 105f12 1fd39b'.split(' ');
 const CAPTURE = `<!doctype html><html lang="ko"><body style="margin:0;padding:24px;background:#b2c7d9;font:17px 'Malgun Gothic','Noto Sans CJK KR',sans-serif">
 <div style="background:#fff;border-radius:10px;padding:12px;width:340px;line-height:1.5">[경찰청] 교통법규 위반 벌금 미납 고지 확인 https://police-fine.top 문의 010-1234-5678</div>
 <svg width="198" height="198" viewBox="-4 -4 33 33" shape-rendering="crispEdges" style="background:#fff;margin-top:24px;display:block">${QR_RECTS}</svg></body></html>`;
@@ -258,6 +262,15 @@ try {
     walk(result.root, false);
     return out.join(' ');
   };
+  // 조건이 맞을 때까지 기다리고 마지막 값을 돌려줌. PC가 바쁘면 정해 둔 시간으로는 모자람
+  const until = async (read, good, tries = 40) => {
+    let value = await read();
+    for (let i = 0; i < tries && !good(value); i++) {
+      await sleep(250);
+      value = await read();
+    }
+    return value;
+  };
   const windowOpen = (session) => evaluate(session, "!!document.getElementById('scam-shield-root')");
 
   const loaded = await send('Extensions.loadUnpacked', { path: EXT });
@@ -273,26 +286,28 @@ try {
 
   // 경고 미리 보기: 실제 경고와 같은 창이 뜨고, 버튼을 눌러도 닫히기만 함
   const howTo = await open(`chrome-extension://${extId}/welcome.html#guide`);
-  await sleep(800);
-  const howToHead = await evaluate(howTo, "document.querySelector('h1')?.textContent + '|' + document.title + '|' + document.body.innerText.includes('확인했습니다')");
+  const howToHead = await until(
+    () => evaluate(howTo, "document.querySelector('h1')?.textContent + '|' + document.title + '|' + document.body.innerText.includes('확인했습니다')"),
+    (v) => String(v).startsWith('Scam Shield'),
+  );
   check('설정에서 연 사용법: 설치 인사와 확인 버튼이 없음', howToHead === 'Scam Shield 사용법|Scam Shield 사용법|false', howToHead);
   const guide = await open(`chrome-extension://${extId}/welcome.html`);
   await light(guide);
   await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 760, deviceScaleFactor: 1, mobile: false }, guide);
-  await sleep(700);
+  await until(() => evaluate(guide, "!!document.querySelector('.sample button')"), Boolean);
   await send('Page.bringToFront', {}, guide);
   await evaluate(guide, "(() => { const b = document.querySelector('.sample button'); b.focus(); b.click(); })()");
-  await sleep(500);
-  const sampleOpen = await windowOpen(guide);
+  const sampleOpen = await until(() => windowOpen(guide), Boolean);
   if (process.env.E2E_SHOTS) {
     const s = await send('Page.captureScreenshot', { format: 'png' }, guide);
     writeFileSync('e2e-sample.png', Buffer.from(s.result.data, 'base64'));
   }
   await pressInWindow(guide, '이 사이트 믿기');
-  const sampleAfter = await evaluate(
+  const readSample = () => evaluate(
     guide,
     "chrome.storage.local.get('settings').then((r) => [!document.getElementById('scam-shield-root'), (r.settings?.allowlist ?? []).length === 0, document.activeElement === document.querySelector('.sample button')].join())",
   );
+  const sampleAfter = await until(readSample, (v) => v === 'true,true,true', 12);
   check('경고 미리 보기: 버튼을 눌러도 닫히기만 하고 초점이 돌아옴', sampleOpen && sampleAfter === 'true,true,true', sampleAfter);
   if (process.env.E2E_SHOTS) {
     const w = await open(`chrome-extension://${extId}/welcome.html`);
@@ -307,7 +322,7 @@ try {
     writeFileSync('e2e-welcome-narrow.png', Buffer.from(n.result.data, 'base64'));
   }
 
-  // 이미 피해를 봤다면: 상황을 고르면 그 순서만 보이고, 주소로도 고를 수 있음
+  // 피해 안내: 상황을 고르면 그 순서만 보이고, 주소로도 고를 수 있음
   const help = await open(`chrome-extension://${extId}/help.html#trade`);
   await sleep(700);
   const headings = () => evaluate(help, "[...document.querySelectorAll('.steps h3')].map((h) => h.textContent).join('|')");
@@ -398,7 +413,7 @@ try {
   }
   const canceled = (await pressInWindow(lookalike, '취소')) && (await pressInWindow(lookalike, '이 사이트 믿기'));
   await pressInWindow(lookalike, '믿고 경고 끄기');
-  const trusted = !(await windowOpen(lookalike)) && (await allowlist()).includes('xn--kkobank-2fgb.localhost');
+  const trusted = await until(async () => !(await windowOpen(lookalike)) && (await allowlist()).includes('xn--kkobank-2fgb.localhost'), Boolean, 12);
   check('사이트 믿기: 한 번 더 물어본 뒤 적용', asked && canceled && trusted, `${asked}|${canceled}|${trusted}`);
 
   // 서버 답이 늦게 와도, 먼저 뜬 창에서 누르던 확인 질문이 사라지지 않음
@@ -462,7 +477,7 @@ try {
     const f = await send('Page.captureScreenshot', { format: 'png' }, fakeLogin);
     writeFileSync('e2e-fake-login.png', Buffer.from(f.result.data, 'base64'));
   }
-  await pressInWindow(fakeLogin, '위험을 알고 계속 보기');
+  await pressInWindow(fakeLogin, '위험을 알고 둘러보기');
   // 표시가 남아야 하는 탭은 둘: 이 화면과 naevr-login (믿기로 한 사이트는 지워짐)
   let marked = await badges();
   for (let i = 0; i < 12 && marked !== 2; i++) {
@@ -540,7 +555,7 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }, listing);
 
   // 결과 창에서 피해 대처 화면으로: 중고거래 순서가 먼저 보임. 먼저 뜬 '검사 중' 창이 결과로 바뀔 때까지 누름
-  for (let i = 0; i < 30 && !(await pressInWindow(listing, '이미 피해를 봤다면 할 일 보기')); i++) await sleep(300);
+  for (let i = 0; i < 30 && !(await pressInWindow(listing, '이미 돈이나 정보를 보냈어요')); i++) await sleep(300);
   let opened = [];
   const helpOpen = () => opened.some((u) => u.endsWith('/help.html#trade') && u.startsWith('chrome-extension://'));
   for (let i = 0; i < 20 && !helpOpen(); i++) {
@@ -574,14 +589,14 @@ try {
     })()`,
   );
   await sleep(300);
-  const locked = await evaluate(popup, "[...document.querySelectorAll('button')].find(b => b.textContent.includes('사기 의심 검사')).click(); Promise.resolve().then(() => document.querySelector('textarea').readOnly)");
+  const locked = await evaluate(popup, "[...document.querySelectorAll('button')].find(b => b.textContent.includes('사기인지 검사')).click(); Promise.resolve().then(() => document.querySelector('textarea').readOnly)");
   check('팝업: 검사하는 동안 글을 고칠 수 없음', locked === true, `${locked}`);
   let verdict = '';
   for (let i = 0; i < 30 && !verdict; i++) {
     await sleep(500);
     verdict = await evaluate(popup, "document.querySelector('.result h2')?.textContent ?? ''");
   }
-  check('팝업 메시지 검사', /위험도 높음|주의 필요/.test(verdict), verdict || '결과 없음');
+  check('팝업 메시지 검사', /사기가 의심|조심하세요/.test(verdict), verdict || '결과 없음');
   if (process.env.E2E_SHOTS) {
     await send('Emulation.setDeviceMetricsOverride', { width: 400, height: 900, deviceScaleFactor: 1, mobile: false }, popup);
     const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }, popup);
@@ -594,7 +609,7 @@ try {
     await light(popup);
   }
 
-  // 팝업은 바깥을 누르면 닫힘: 다시 열면 결과가 남아 있고, '새 검사'를 누르면 지워짐
+  // 팝업은 바깥을 누르면 닫힘: 다시 열면 결과가 남아 있고, '새로 검사'를 누르면 지워짐
   const again = await open(`chrome-extension://${extId}/popup.html`);
   let kept = '';
   for (let i = 0; i < 20 && !kept; i++) {
@@ -613,10 +628,10 @@ try {
     const s = await send('Page.captureScreenshot', { format: 'png' }, again);
     writeFileSync('e2e-popup-kept.png', Buffer.from(s.result.data, 'base64'));
   }
-  await evaluate(again, "[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '새 검사')?.click()");
+  await evaluate(again, "[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '새로 검사')?.click()");
   await sleep(300);
   const forgotten = await evaluate(again, "chrome.storage.session.get('keptCheck').then((r) => !r.keptCheck)");
-  check("팝업: 닫았다 열어도 결과가 남고 '새 검사'로 지움", kept === verdict && forgotten === true, `${kept}, 지움 ${forgotten}`);
+  check("팝업: 닫았다 열어도 결과가 남고 '새로 검사'로 지움", kept === verdict && forgotten === true, `${kept}, 지움 ${forgotten}`);
   check('결과 복사: 판정과 할 일만, 검사한 글은 빼고', copied.includes(verdict) && !copied.includes(POPUP_TEXT.slice(0, 12)), copied.split('\n')[0]);
 
   // 팝업의 '지금 사이트': 시험에서는 팝업도 탭이라, 지금 탭을 물으면 정해 둔 탭을 알려 주게 함
@@ -630,7 +645,8 @@ try {
     let text = '';
     for (let i = 0; i < 20 && !text; i++) {
       await sleep(300);
-      text = (await evaluate(p, "document.querySelector('.site')?.innerText ?? ''")) ?? '';
+      // 상태를 알아보는 동안에는 주소가 없음
+      text = (await evaluate(p, "document.querySelector('.site:has(.host)')?.innerText ?? ''")) ?? '';
     }
     if (process.env.E2E_SHOTS) {
       await light(p);
@@ -644,7 +660,7 @@ try {
     options,
     "chrome.tabs.query({}).then((tabs) => Promise.all(tabs.map(async (t) => ({ id: t.id, mark: await chrome.action.getTitle({ tabId: t.id }), live: await chrome.tabs.sendMessage(t.id, { type: 'ping' }).then((r) => typeof r === 'string', () => false) }))))",
   );
-  const cautionTab = tabsNow.find((t) => t.mark.includes('주의 필요'));
+  const cautionTab = tabsNow.find((t) => t.mark.includes('조심하세요'));
   const plainTab = tabsNow.find((t) => !t.live);
   const clearTab = tabsNow.find((t) => t.live && !t.mark.includes('·'));
   const cautionRow = await siteRow({ id: cautionTab?.id, url: 'http://naevr-login.localhost/', name: 'caution' });
@@ -653,8 +669,8 @@ try {
   const officialRow = await siteRow({ id: plainTab?.id, url: 'https://www.naver.com/', name: 'official' });
   check(
     "팝업: 지금 사이트 상태",
-    cautionRow.includes('조심해야 할') && plainRow.includes('검사하지 않았습니다') && clearRow.includes('찾지 못했습니다') && officialRow.includes('네이버 공식'),
-    [cautionRow, plainRow, clearRow, officialRow].map((r) => r.split('\n')[1]).join(' | '),
+    cautionRow.includes('이 사이트를 조심하세요') && plainRow.includes('검사하지 않았습니다') && clearRow.includes('못 찾았습니다') && officialRow.includes('네이버 공식'),
+    [cautionRow, plainRow, clearRow, officialRow].map((r) => r.split('\n')[0]).join(' | '),
   );
 
   // 우클릭 검사: 기다리는 동안 창을 띄우고, 창을 띄울 수 없는 탭의 글은 팝업에서 이어서 검사함
@@ -698,7 +714,7 @@ try {
     await checkLink('https://naver.com.login-check.top/a?x=1#secret', '이 링크를 조심하세요', 'bad'),
     await checkLink('https://bit.ly/3xAbC', '어디로 가는지 알 수 없습니다', 'short'),
     await checkLink('https://www.naver.com/', '네이버 공식 주소입니다', 'official'),
-    await checkLink('https://example.org/', '경고할 점을 찾지 못했습니다', 'plain'),
+    await checkLink('https://example.org/', '경고할 점을 못 찾았습니다', 'plain'),
   ];
   check('링크 우클릭 검사: 들어가지 않고 결과', linkChecks.every(Boolean) && stayed === (await evaluate(member, 'location.href')), `${linkChecks}`);
 
@@ -722,6 +738,31 @@ try {
   }
   const left = await evaluate(options, "chrome.storage.session.get('keptCheck').then((r) => r.keptCheck?.run === true)");
   check('우클릭 검사: 팝업에서 이어서 검사 (한 번만)', Boolean(handedVerdict) && left === false, handedVerdict);
+
+  // 긴 글: 가운데를 검사하지 않았다고 결과 창에서 알림. 기다리는 사이 탭을 닫으면 결과가 팝업에 남음
+  const select = (tabId, text) =>
+    evaluate(bg, `chrome.contextMenus.onClicked.dispatch({ menuItemId: 'scam-shield-check-selection', selectionText: ${JSON.stringify(text)} }, { id: ${tabId} })`);
+  await select(memberId, '내일 점심에 만나서 이야기하자. '.repeat(500));
+  const cutTold = await until(async () => (await windowText(member)).includes('끝부분만 검사했습니다'), Boolean);
+  await select(memberId, '내일 점심에 만나자');
+  await until(async () => { const now = await windowText(member); return now.includes('못 찾았습니다') && !now.includes('끝부분만'); }, Boolean);
+  const cutQuiet = !(await windowText(member)).includes('끝부분만');
+  check('우클릭 검사: 긴 글은 가운데를 보지 않았다고 알림', cutTold && cutQuiet, `${cutTold},${cutQuiet}`);
+  const leaving = await open(`http://flower-shop.localhost:${PAGE_PORT}/member/login`);
+  await sleep(1500);
+  const leavingId = await evaluate(options, 'chrome.tabs.query({}).then((ts) => Math.max(...ts.map((t) => t.id)))');
+  await evaluate(options, "chrome.storage.session.remove('keptCheck')");
+  // 결과를 보내기 직전에 탭이 닫힌 것처럼 만듦
+  await evaluate(bg, `(() => { const real = chrome.tabs.sendMessage.bind(chrome.tabs); chrome.tabs.sendMessage = (id, m, ...rest) => { if (id === ${leavingId} && m.type === 'show-text-result') { chrome.tabs.sendMessage = real; return Promise.reject(new Error('닫힌 탭')); } return real(id, m, ...rest); }; })()`);
+  const popups = async () => (await send('Target.getTargets')).result.targetInfos.filter((t) => t.url.endsWith('/popup.html')).map((t) => t.targetId);
+  const openPopups = await popups();
+  await select(leavingId, '엄마 나 폰 고장나서 친구 폰으로 연락해. 급하게 100만 원만 이 계좌로 보내줘');
+  const keptResult = await until(() => evaluate(options, "chrome.storage.session.get('keptCheck').then((r) => Boolean(r.keptCheck?.outcome))"), Boolean);
+  check('우클릭 검사: 기다리는 사이 페이지가 사라져도 결과가 남음', keptResult, String(keptResult));
+  await send('Page.close', {}, leaving);
+  await sleep(500);
+  for (const targetId of await popups()) if (!openPopups.includes(targetId)) await send('Target.closeTarget', { targetId });
+  await evaluate(options, "chrome.storage.session.remove('keptCheck')");
 
   // 카카오톡에서 복사한 글: 제목에 이름표 대신 내용을 보여 줌. 서버가 끊기면 그동안 하지 말아야 할 일을 알려 줌
   const inPopup = async (text, selector) => {
@@ -751,7 +792,7 @@ try {
   check('서버가 끊기면 결과를 볼 때까지 돈을 보내지 말라고 알림', cutOff.includes('연결하지 못했습니다') && cutOff.includes('돈을 보내거나'), cutOff.replace('\n', ' / '));
   await evaluate(options, "chrome.storage.session.remove('keptCheck')");
 
-  // 팝업에 링크만 붙여넣기: 단축 주소를 '특이사항 없음'이라고 하지 않고, 실제로 갈 주소를 보여 줌. 다시 열어도 남음
+  // 팝업에 링크만 붙여넣기: 단축 주소를 '못 찾았습니다'이라고 하지 않고, 실제로 갈 주소를 보여 줌. 다시 열어도 남음
   const pasteLink = async (url, shot) => {
     await evaluate(options, `chrome.storage.session.set({ keptCheck: { at: Date.now(), run: true, text: ${JSON.stringify(url)} } })`);
     let seen = '';
@@ -777,7 +818,7 @@ try {
   const fakeLink = await pasteLink('https://naver.com.login-check.top/a', 'bad');
   check(
     '팝업에 링크만 붙여넣기: 갈 주소와 판정, 다시 열어도 남음',
-    shortLink.split('어디로 가는지 알 수 없습니다').length === 3 && !shortLink.includes('특이사항 없음') && fakeLink.split('이 링크를 조심하세요').length === 3 && fakeLink.includes('login-check.top'),
+    shortLink.split('어디로 가는지 알 수 없습니다').length === 3 && !shortLink.includes('못 찾았습니다') && fakeLink.split('이 링크를 조심하세요').length === 3 && fakeLink.includes('login-check.top'),
     fakeLink.split('\n').slice(0, 5).join(' / '),
   );
 
@@ -801,9 +842,9 @@ try {
   // 긴 글: 사기 내용이 맨 앞에 있고 뒤에 긴 안내문이 붙어도 놓치지 않음
   const footer = '본 메일은 발신 전용이며 회신되지 않습니다. 개인정보 처리방침과 이용 약관은 누리집에서 확인할 수 있습니다. '.repeat(70);
   const longMail = await pasteLink(`엄마 나 폰 고장나서 친구 폰으로 연락해. 급하게 100만 원만 이 계좌로 보내줘\n${footer}`, 'long');
-  check('긴 글: 앞에 있는 사기 내용도 찾음', longMail.includes(RULES_ONLY ? '주의 필요' : '위험도 높음'), longMail.slice(0, 60).replace(/\n/g, ' '));
+  check('긴 글: 앞에 있는 사기 내용도 찾음', longMail.includes(RULES_ONLY ? '조심하세요' : '사기가 의심됩니다'), longMail.slice(0, 60).replace(/\n/g, ' '));
 
-  // 수법에 맞는 요약과 대처 화면: 글마다 결과를 열고 '이미 피해를 봤다면'을 눌러 새로 열린 화면을 봄
+  // 수법에 맞는 요약과 대처 화면: 글마다 결과를 열고 피해 안내 줄을 눌러 새로 열린 화면을 봄
   const helpTabs = async () => (await send('Target.getTargets')).result.targetInfos.filter((t) => t.url.includes('/help.html#'));
   for (const [text, word, want] of [
     ['서울중앙지검 수사관입니다. 고객님 명의 계좌가 불법자금에 쓰여 안전계좌로 옮기셔야 합니다', '수사기관', 'money'],
@@ -819,7 +860,7 @@ try {
       await sleep(300);
       shown = (await evaluate(p, "document.querySelector('.result .summary')?.textContent ?? ''")) ?? '';
     }
-    await evaluate(p, "[...document.querySelectorAll('.result button')].find((b) => b.textContent.includes('이미 피해를 봤다면'))?.click()");
+    await evaluate(p, "[...document.querySelectorAll('.result button')].find((b) => /^이미 .*(보냈|설치했)어요$/.test(b.textContent))?.click()");
     let page = '';
     for (let i = 0; i < 15 && !page; i++) {
       await sleep(200);
@@ -829,7 +870,7 @@ try {
   }
   await evaluate(options, 'chrome.storage.session.clear()');
 
-  // 판단하지 못한 글: 초록색 '특이사항 없음'이나 0점으로 보여 주지 않음 (팝업, 페이지 위 창, 기록)
+  // 판단하지 못한 글: 초록색 '못 찾았습니다'이나 0점으로 보여 주지 않음 (팝업, 페이지 위 창, 기록)
   const undecided = await pasteLink('급하게 돈 좀 빌려줄 수 있어?', 'undecided');
   await evaluate(bg, `chrome.contextMenus.onClicked.dispatch({ menuItemId: 'scam-shield-check-selection', selectionText: '급하게 돈 좀 빌려줄 수 있어?' }, { id: ${memberId} })`);
   let undecidedWindow = '';
@@ -838,7 +879,7 @@ try {
     undecidedWindow = await windowText(member);
   }
   const noted = await evaluate(options, "chrome.storage.local.get().then((all) => JSON.stringify(all).includes('\"unchecked\":true'))");
-  const calm = /특이사항 없음|\/100/;
+  const calm = /못 찾았습니다|\/100/;
   check(
     "판단하지 못한 글: '확인이 필요합니다'",
     undecided.includes('확인이 필요합니다') && undecidedWindow.includes('확인이 필요합니다') && !calm.test(undecided) && !calm.test(undecidedWindow) && noted,
@@ -875,13 +916,13 @@ try {
   const pressSite = (label) =>
     evaluate(act, `[...document.querySelectorAll('.site button')].find((b) => b.textContent === '${label}')?.click()`);
   await siteSays('꺼져 있습니다');
-  await pressSite('켜기');
+  await pressSite('경고 켜기');
   await siteSays('아직 검사하지 않았습니다'); // 껐을 때 연 페이지를 '문제 없음'으로 보여 주면 안 됨
   await pressSite('새로고침');
-  await siteSays('찾지 못했습니다');
+  await siteSays('못 찾았습니다');
   await pressSite('사기 사이트 같아요');
   await siteSays('신고');
-  check('팝업: 지금 사이트에서 켜기·새로고침·신고', steps.every(Boolean), steps.join(', '));
+  check('팝업: 지금 사이트에서 경고 켜기·새로고침·신고', steps.every(Boolean), steps.join(', '));
 
   // 경고를 닫고 다른 곳에 갔다가 뒤로 가기로 돌아와도 위험 표시가 남고, 팝업에서 이유를 다시 볼 수 있음
   const before = await evaluate(options, 'chrome.tabs.query({}).then((ts) => ts.map((t) => t.id))');
@@ -902,9 +943,9 @@ try {
   const cached = await evaluate(visited, 'window.kept === true');
   check('뒤로 가기로 돌아와도 위험 표시', badge === '!', `화면을 그대로 되살림 ${cached}, ${looks}번째에 확인`);
   const backRow = await siteRow({ id: visitedId, url: 'http://naevr-login.localhost/', name: 'back' });
-  await evaluate(rowPopup, "window.close = () => {}; [...document.querySelectorAll('.site button')].find((b) => b.textContent === '이유 보기')?.click()");
+  await evaluate(rowPopup, "window.close = () => {}; [...document.querySelectorAll('.site button')].find((b) => b.textContent === '경고 다시 보기')?.click()");
   const reshown = await windowSoon(visited);
-  check('팝업의 이유 보기: 닫은 경고를 다시 띄움', backRow.includes('조심해야 할') && reshown, `${backRow.split('\n')[1]}, ${reshown}`);
+  check('팝업의 경고 다시 보기: 닫은 경고를 다시 띄움', backRow.includes('이 사이트를 조심하세요') && reshown, `${backRow.split('\n')[0]}, ${reshown}`);
 
   // 앞부분을 진짜처럼 꾸민 주소: 진짜 이름만 강조함
   const longHost = await open(`http://naver.com.login-check.localhost:${PAGE_PORT}/`);
@@ -977,19 +1018,19 @@ try {
     return '결과 없음';
   };
   const apkVerdict = await checkFile('청첩장.pdf.apk', zip('AndroidManifest.xml', Buffer.from('broken')));
-  check('파일 검사: 문서로 꾸민 앱 설치 파일', apkVerdict.includes('위험도 높음'), apkVerdict);
+  check('파일 검사: 문서로 꾸민 앱 설치 파일', apkVerdict.includes('위험한 파일'), apkVerdict);
   if (process.env.E2E_SHOTS) {
     await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 900, deviceScaleFactor: 1, mobile: false }, filePage);
     const fs = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }, filePage);
     writeFileSync('e2e-file.png', Buffer.from(fs.result.data, 'base64'));
   }
   const txtVerdict = await checkFile('회의록.txt', Buffer.from('회의록'));
-  check('파일 검사: 보통 파일은 특이사항 없음', txtVerdict.includes('특이사항 없음'), txtVerdict);
+  check('파일 검사: 보통 파일은 조용함', txtVerdict.includes('못 찾았습니다'), txtVerdict);
 
   const unread = await evaluate(filePage, "document.querySelector('.result').textContent.includes('파일 속 글은 읽지 않았습니다')");
   check('파일 검사: 속 내용은 읽지 않았음을 알림', unread === true);
   const webVerdict = await checkFile('청구서.html', Buffer.from('<form action="https://evil.top"><input type="password"></form>'));
-  check('파일 검사: 파일로 온 로그인 화면', webVerdict.includes('주의'), webVerdict);
+  check('파일 검사: 파일로 온 로그인 화면', webVerdict.includes('조심'), webVerdict);
   const heic = await checkFile('IMG_0412.HEIC', Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypheic'), Buffer.alloc(400)]));
   const nothing = await checkFile('빈사진.jpg', Buffer.alloc(0));
   const noBroken = await evaluate(filePage, "!document.querySelector('.preview')");
@@ -1022,7 +1063,7 @@ try {
     await sleep(500);
     cards = (await evaluate(filePage, "[...document.querySelectorAll('.result')].map((c) => c.querySelector('.card-title').textContent + ' ' + c.querySelector('h2').textContent)")) ?? [];
   }
-  check('사진 검사: 글과 QR 모두 경고', cards.length === 2 && cards.every((c) => !c.includes('특이사항 없음')), `${cards.join(', ')} ${(await evaluate(filePage, "document.querySelector('.error')?.textContent")) ?? ''}`);
+  check('사진 검사: 글과 QR 모두 경고', cards.length === 2 && cards.every((c) => !c.includes('못 찾았습니다')), `${cards.join(', ')} ${(await evaluate(filePage, "document.querySelector('.error')?.textContent")) ?? ''}`);
   if (process.env.E2E_SHOTS) {
     const im = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }, filePage);
     writeFileSync('e2e-image.png', Buffer.from(im.result.data, 'base64'));
@@ -1103,26 +1144,60 @@ try {
   const busyPhoto = await send('Page.captureScreenshot', { format: 'png' }, chat);
   const [emptyText, emptyTook] = await readPhoto('풍경.png', scenery);
   const [grainText, grainTook] = await readPhoto('무늬.png', busyPhoto);
-  // 인식 제한 30초(lib/image.ts UNLIKELY_MS)에 엔진을 불러오는 시간을 더한 값
-  check('사진 검사: 무늬가 많은 사진도 끝까지 읽음', grainText !== '끝나지 않음' && grainTook < 38, `${grainTook}초 ${grainText.slice(0, 40).replace(/\n/g, ' / ')}`);
+  // 조각만 읽고 글이 아님을 알아채야 함. 전체를 읽으면 30초가 넘음
+  check('사진 검사: 무늬뿐인 사진은 오래 붙들지 않음', grainText === '' && grainTook < 20, `${grainTook}초 ${grainText.slice(0, 40).replace(/\n/g, ' / ')}`);
   check('사진 검사: 글이 없는 사진은 금방 끝남', emptyText !== '끝나지 않음' && emptyTook < 10, `${emptyTook}초 ${emptyText.slice(0, 60)}`);
 
-  // 오래 걸리는 사진은 멈추고 직접 적을 수 있음
-  const grainPath = join(profile, '무늬 멈춤.png');
-  writeFileSync(grainPath, Buffer.from(busyPhoto.result.data, 'base64'));
+  // 진짜 QR 옆에 가짜를 붙여 둔 사진
+  const twoQr = [REAL_QR, QR_ROWS].map((rows) => `<svg width="190" height="190" viewBox="-4 -4 ${rows.length + 8} ${rows.length + 8}" shape-rendering="crispEdges" style="background:#fff">${qrRects(rows)}</svg>`).join('');
+  await evaluate(chat, `document.body.innerHTML = ${JSON.stringify(twoQr)}; document.body.style.cssText = 'margin:0;background:#fff'; document.documentElement.style.transform = 'none'`);
+  await readPhoto('두 QR.png', await send('Page.captureScreenshot', { format: 'png' }, chat));
+  await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 420, deviceScaleFactor: 1, mobile: false }, filePage); // 결과가 화면보다 긴 작은 창
+  const qrSeen = await evaluate(filePage, "[...document.querySelectorAll('.qr span')].map((s) => s.textContent).sort().join(' ')");
+  await evaluate(filePage, "document.querySelector('.check-read').click()");
+  const qrCards = await until(() => evaluate(filePage, "[...document.querySelectorAll('.result')].map((c) => c.querySelector('.card-title').textContent + ' ' + c.querySelector('h2').textContent)"), (v) => v?.length === 2);
+  check('사진 검사: QR 코드가 여러 개면 모두 검사', qrSeen === 'https://naevr-login.localhost/ https://naver.com' && qrCards.length === 2 && /조심|의심/.test(qrCards[0]) && /공식/.test(qrCards[1]), `${qrSeen} → ${qrCards.join(', ')}`);
+
+  await sleep(1200);
+  const seenTop = await evaluate(filePage, "(() => { const r = document.querySelector('.results .count').getBoundingClientRect(), h = document.querySelector('.result h2').getBoundingClientRect(); return [r.top, h.bottom, innerHeight].map(Math.round).join() })()");
+  const [countTop, titleEnd, tall] = seenTop.split(',').map(Number);
+  check('검사 결과: 작은 화면에서도 판정이 잘리지 않음', countTop >= 0 && titleEnd <= tall, seenTop);
+  const opened1 = await evaluate(filePage, "(async () => { const d = document.querySelector('.result .why'); d.scrollIntoView({ block: 'end' }); d.querySelector('summary').click(); await new Promise((r) => setTimeout(r, 500)); return [d.open, Math.round(d.getBoundingClientRect().bottom), innerHeight].join() })()");
+  check('이유 펼치기: 펼친 내용이 화면 안에 들어옴', opened1.startsWith('true') && Number(opened1.split(',')[1]) <= 421, opened1);
+  await send('Emulation.clearDeviceMetricsOverride', {}, filePage);
+
+  // 사진 위의 번호가 목록의 번호와 같은 QR을 가리켜야 함 (진짜가 왼쪽)
+  const qrNumbers = await evaluate(filePage, "[[...document.querySelectorAll('.mark')].sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map((m) => m.textContent).join(), ...[...document.querySelectorAll('.qr')].map((q) => q.innerText.replace(/\\s+/g, ' '))].join(' | ')");
+  check('사진 검사: QR 번호가 사진과 목록에서 같음', qrNumbers === '1,2 | 1번 QR 코드 내용 https://naver.com | 2번 QR 코드 내용 https://naevr-login.localhost/' && qrCards[0]?.startsWith('2번'), qrNumbers);
+
+  // 오래 걸리는 사진(잔글씨가 빽빽한 문서)은 멈추고 직접 적을 수 있음
+  await evaluate(chat, "document.body.innerHTML = '<div style=\"background:#fff;color:#111;font:9px/1.15 sans-serif;word-break:break-all\">' + '고객님의 계좌가 범죄에 연루되어 조사가 필요합니다. 아래 안내에 따라 안전계좌로 이체하시기 바랍니다. '.repeat(90) + '</div>'");
+  const longPhoto = await send('Page.captureScreenshot', { format: 'png' }, chat);
+  const grainPath = join(profile, '긴 문서.png');
+  writeFileSync(grainPath, Buffer.from(longPhoto.result.data, 'base64'));
   const { result: stopDoc } = await send('DOM.getDocument', {}, filePage);
   const { result: stopInput } = await send('DOM.querySelector', { nodeId: stopDoc.root.nodeId, selector: 'input[type=file]' }, filePage);
+  // PC 속도에 따라 10초 안에 끝나기도 하므로 안내가 뜨는 때(entrypoints/file SLOW_AFTER)를 앞당김
+  await evaluate(filePage, "(() => { const wait = window.setTimeout; window.setTimeout = (run, ms, ...rest) => wait(run, ms === 10000 ? 500 : ms, ...rest); })()");
   await send('DOM.setFileInputFiles', { files: [grainPath], nodeId: stopInput.nodeId }, filePage);
   let titleWhile = '';
   for (let i = 0; i < 40 && !titleWhile; i++) {
     await sleep(200);
     titleWhile = await evaluate(filePage, `document.querySelector('.busy button') && document.title.includes('읽는 중') ? document.title : ''`);
   }
+  // 오래 걸리면 기다리지 않아도 된다는 안내가 붙음
+  const slowNote = await until(() => evaluate(filePage, "document.querySelector('.slow')?.textContent ?? ''"), Boolean, 60);
+  if (process.env.E2E_SHOTS) {
+    const s = await send('Page.captureScreenshot', { format: 'png' }, filePage);
+    writeFileSync('e2e-photo-slow.png', Buffer.from(s.result.data, 'base64'));
+  }
   await evaluate(filePage, "document.querySelector('.busy button')?.focus(); document.querySelector('.busy button')?.click()");
   await sleep(400);
   const stoppedAt = await evaluate(filePage, "[!document.querySelector('.busy, .error'), document.activeElement?.id, document.querySelector('#read-note')?.textContent.includes('멈췄습니다'), document.title].join()");
   await sleep(1500);
   const stays = await evaluate(filePage, "!document.querySelector('.busy, .error')");
+  const noteGone = await evaluate(filePage, "!document.querySelector('.slow')");
+  check('사진 검사: 오래 걸리면 다른 길을 알려 줌', slowNote.includes('그만 읽기') && noteGone, `${slowNote} → ${noteGone}`);
   check('사진 검사: 읽기를 멈추고 직접 적을 수 있음', titleWhile !== '' && stoppedAt === 'true,read-text,true,다 읽었습니다 - Scam Shield' && stays, `${titleWhile} → ${stoppedAt}`);
 
   // 녹음 검사: 누르기 전에는 아무것도 내려받지 않음
@@ -1168,7 +1243,7 @@ try {
       await sleep(500);
       voice = (await evaluate(filePage, "document.querySelector('.result h2')?.textContent ?? ''")) ?? '';
     }
-    check('녹음 검사: 보이스피싱 경고', /위험도 높음|주의 필요/.test(voice), voice);
+    check('녹음 검사: 보이스피싱 경고', /사기가 의심|조심하세요/.test(voice), voice);
     if (process.env.E2E_SHOTS) {
       const vs = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }, filePage);
       writeFileSync('e2e-voice.png', Buffer.from(vs.result.data, 'base64'));
@@ -1227,7 +1302,7 @@ try {
     popup,
     `(() => {
       const row = (word) => [...document.querySelectorAll('.history > li')].find((x) => x.querySelector('.label').textContent.includes(word))?.textContent ?? '';
-      return [row('bit.ly').includes('어디로 가는지 알 수 없습니다') && row('bit.ly').includes('짧게 줄인 주소'), row('naevr-login.localhost').includes('이미 피해를 봤다면'), !row('bit.ly').includes('이미 피해를 봤다면')].join();
+      return [row('bit.ly').includes('어디로 가는지 알 수 없습니다') && row('bit.ly').includes('짧게 줄인 주소'), row('naevr-login.localhost').includes('이미 돈이나'), !row('bit.ly').includes('이미 돈이나')].join();
     })()`,
   );
   check('검사 기록: 결과 창과 같은 말로 남고, 위험한 기록에서 피해 안내로 갈 수 있음', told2 === 'true,true,true', told2);
@@ -1307,7 +1382,7 @@ try {
     trusting,
     `chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...settings, allowlist: ${JSON.stringify(allowedBefore)} } }))`,
   );
-  // 실제 팝업: 확대해서 쓰면 크롬이 600px보다 낮게 띄움. 머리와 탭은 남고 내용만 스크롤돼야 함
+  // 실제 팝업: 확대해서 쓰면 크롬이 600px보다 낮게 띄움. 머리는 남고 내용만 스크롤돼야 함
   const trustingId = await evaluate(trusting, 'chrome.tabs.getCurrent().then((t) => t.id)');
   await evaluate(options, `chrome.tabs.setZoom(${trustingId}, 1.5)`);
   const seen = (await send('Target.getTargets')).result.targetInfos.map((t) => t.targetId);
@@ -1326,7 +1401,7 @@ try {
         joined.sessionId,
         `(() => {
           const page = document.documentElement;
-          const panel = document.querySelector('[role=tabpanel]:not([hidden])');
+          const panel = document.querySelector('.view:not([hidden])');
           return [page.scrollHeight <= innerHeight + 1 && page.scrollWidth <= innerWidth, panel?.clientHeight > 150, innerWidth, innerHeight].join();
         })()`,
       ) ?? '';
@@ -1343,12 +1418,12 @@ try {
   check('아주 긴 주소도 서버가 검사함', /^true (caution|high)$/.test(tail), tail);
   check('버튼이 사라져도 키보드 초점이 남음', keptFocus === 'tab-history' && trail === 'b.example 해제,tab-settings', `${keptFocus} ${trail}`);
   if (process.env.E2E_SHOTS) {
-    // 화면 확인용: 팝업의 세 탭
+    // 화면 확인용: 팝업의 세 화면
     await send('Page.reload', {}, popup);
     await sleep(800);
     await send('Emulation.setDeviceMetricsOverride', { width: 380, height: 600, deviceScaleFactor: 1, mobile: false }, popup);
     for (const tab of ['check', 'history', 'settings']) {
-      await evaluate(popup, `document.getElementById('tab-${tab}').click()`);
+      await evaluate(popup, `document.getElementById('tab-${tab}')?.click()`);
       await sleep(100);
       const p = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }, popup);
       writeFileSync(`e2e-popup-${tab}.png`, Buffer.from(p.result.data, 'base64'));
@@ -1367,7 +1442,7 @@ try {
       })()`,
     );
     await sleep(300);
-    await evaluate(popup, "[...document.querySelectorAll('button')].find(b => b.textContent.includes('사기 의심 검사')).click()");
+    await evaluate(popup, "[...document.querySelectorAll('button')].find(b => b.textContent.includes('사기인지 검사')).click()");
     for (let i = 0; i < 30; i++) {
       await sleep(500);
       if (await evaluate(popup, "!!document.querySelector('.result h2')")) break;
@@ -1433,11 +1508,20 @@ try {
   await offline(false);
   check('서버가 느려도 먼저 경고', waited < 5000 && still && !(await windowOpen(slowSite)), `${(waited / 1000).toFixed(1)}초, ${still}`);
 
+  // 페이지에 확장이 붙어 우클릭 검사 창을 띄울 수 있을 때까지 기다림. PC가 바쁘면 정해 둔 시간으로는 모자람
+  const lastTabReady = async () => {
+    const id = await evaluate(options, 'chrome.tabs.query({}).then((ts) => Math.max(...ts.map((t) => t.id)))');
+    for (let i = 0; i < 60; i++) {
+      if (await evaluate(options, `chrome.tabs.sendMessage(${id}, { type: 'ready?' }).then(() => true, (e) => !/Receiving end/.test(e.message))`)) break;
+      await sleep(200);
+    }
+    return id;
+  };
+
   const strictSeen = [];
   for (const path of ['/strict/page', '/strict/frames']) {
     const tab = await open(`http://flower-shop.localhost:${PAGE_PORT}${path}`);
-    await sleep(1200);
-    const tabId = await evaluate(options, 'chrome.tabs.query({}).then((ts) => Math.max(...ts.map((t) => t.id)))');
+    const tabId = await lastTabReady();
     await evaluate(bg, `chrome.contextMenus.onClicked.dispatch({ menuItemId: 'scam-shield-check-selection', selectionText: '엄마 나 폰 고장나서 친구 폰으로 연락해. 급하게 100만 원만 이 계좌로 보내줘' }, { id: ${tabId} })`);
     let said = '';
     for (let i = 0; i < 40 && !said.includes('위험 점수'); i++) {
@@ -1463,6 +1547,25 @@ try {
   }
   check('우클릭 검사: 보안 정책이 엄격한 페이지와 틀로 나뉜 페이지', strictSeen.every((s) => / true true rgb\((?!0, 0, 0)/.test(s) && s.endsWith('true')), strictSeen.join(' | '));
 
+  // 연결이 끊긴 채 우클릭 검사: 오류 창의 '다시 검사'로 이어서 결과를 봄
+  const redo = await open(`http://flower-shop.localhost:${PAGE_PORT}/`);
+  const redoId = await lastTabReady();
+  const redoSays = async (word) => {
+    let said = '';
+    for (let i = 0; i < 40 && !said.includes(word); i++) {
+      await sleep(300);
+      said = await windowText(redo);
+    }
+    return said.includes(word);
+  };
+  await offline(true);
+  await evaluate(bg, `chrome.contextMenus.onClicked.dispatch({ menuItemId: 'scam-shield-check-selection', selectionText: '엄마 나 폰 고장나서 친구 폰으로 연락해. 급하게 100만 원만 이 계좌로 보내줘' }, { id: ${redoId} })`);
+  const redoFailed = await redoSays('다시 검사');
+  await offline(false);
+  await pressInWindow(redo, '다시 검사');
+  const redone = await redoSays('위험 점수');
+  check('우클릭 검사: 연결이 끊기면 다시 검사할 수 있음', redoFailed && redone, `${redoFailed}, ${redone}`);
+
   const lateShop = await open(`http://listing.localhost:${PAGE_PORT}/products/3`);
   let latePressed = false;
   for (let i = 0; i < 20 && !latePressed; i++) {
@@ -1470,7 +1573,7 @@ try {
     latePressed = await pressInWindow(lateShop, '이 거래 검사');
   }
   const early = await evaluate(lateShop, "document.querySelector('main').innerText.includes('추천')");
-  const tradeBusy = (await windowText(lateShop)).includes('판매 글을 사기 수법과 비교');
+  const tradeBusy = (await windowText(lateShop)).includes('결과가 나올 때까지 돈을 보내지 마세요');
   let lateText = '';
   for (let i = 0; i < 40 && !/확인이 필요|위험 점수|못했습니다/.test(lateText); i++) {
     await sleep(300);
@@ -1508,7 +1611,7 @@ try {
     const s = await send('Page.captureScreenshot', { format: 'png' }, oldShop);
     writeFileSync('e2e-stale.png', Buffer.from(s.result.data, 'base64'));
   }
-  await pressInWindow(oldSite, '경고가 틀렸어요');
+  await pressInWindow(oldSite, '잘못된 경고예요');
   const reported = await pressInWindow(oldSite, '새로고침한 뒤 신고하세요');
   await pressInWindow(oldSite, '이 사이트 믿기');
   await pressInWindow(oldSite, '믿고 경고 끄기');

@@ -337,7 +337,7 @@ function lookalikeLetters(host: string, brands: Brand[]): LocalSignal[] {
       return [
         {
           code: 'BRAND_IN_DOMAIN',
-          message: `'${brand.name}' 이름이 들어 있지만 공식 도메인(${official})이 아닙니다`,
+          message: `'${brand.name}' 이름이 들어 있지만 공식 주소(${official})가 아닙니다`,
           brand,
           official,
         },
@@ -351,14 +351,14 @@ export function analyzeUrl(url: string, brands: Brand[]): LocalSignal[] {
   const host = extractHost(url);
   if (!host) return [];
   if (IPV4.test(host) || host.startsWith('[')) {
-    return [{ code: 'IP_HOST', message: '도메인 이름 대신 IP 주소로 된 사이트입니다' }];
+    return [{ code: 'IP_HOST', message: '사이트 이름 없이 숫자로 된 주소입니다' }];
   }
   if (brands.some((b) => isOfficial(host, b))) return [];
   if (domainInUserinfo(url)) {
     return [{ code: 'USERINFO_HOST', message: "'@' 앞의 주소는 꾸밈이고 실제로는 다른 사이트로 갑니다" }];
   }
   if (IP_LIKE_PREFIX.test(host)) {
-    return [{ code: 'IP_LIKE_HOST', message: 'IP 주소처럼 보이게 꾸민 도메인입니다' }];
+    return [{ code: 'IP_LIKE_HOST', message: '숫자로 된 주소처럼 보이게 꾸민 주소입니다' }];
   }
   if (govLookalike(host)) {
     return [{ code: 'GOV_LOOKALIKE', message: '한국 정부 기관 이름을 단 주소지만 기관 주소(go.kr)가 아닙니다' }];
@@ -379,7 +379,7 @@ export function analyzeUrl(url: string, brands: Brand[]): LocalSignal[] {
       if (labels.some((l) => l.includes(keyword)) || (!institution && splitKeyword(host, keyword))) {
         signals.push({
           code: 'BRAND_IN_DOMAIN',
-          message: `'${brand.name}' 이름이 들어 있지만 공식 도메인(${official})이 아닙니다`,
+          message: `'${brand.name}' 이름이 들어 있지만 공식 주소(${official})가 아닙니다`,
           brand,
           official,
         });
@@ -397,7 +397,7 @@ export function analyzeUrl(url: string, brands: Brand[]): LocalSignal[] {
         return normalize(t) === keyword || (dist > 0 && dist <= maxDistance);
       });
       if (close) {
-        signals.push({ code: 'TYPOSQUAT', message: `'${official}'과 철자가 비슷한 도메인입니다`, brand, official });
+        signals.push({ code: 'TYPOSQUAT', message: `'${official}'과 철자가 비슷한 주소입니다`, brand, official });
         break;
       }
     }

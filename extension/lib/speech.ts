@@ -45,6 +45,10 @@ export interface Transcript {
   cut: boolean;
 }
 
+/** 받아쓰지 못했을 때의 다른 길 */
+const WRITE_DOWN = '방패 아이콘을 눌러 들은 내용을 직접 적고 검사하세요.';
+export const LISTEN_FAILED = `녹음을 받아쓰지 못했습니다. ${WRITE_DOWN}`;
+
 export async function transcribe(
   file: Blob,
   onStatus: (status: string) => void,
@@ -59,13 +63,13 @@ export async function transcribe(
   if (signal.aborted) throw new SpeechCanceled(); // 읽는 동안에는 멈출 수 없어 읽고 나서 봄
   const pieces = splitAudio(audio);
   const length = lengthText(Math.min(MAX_SECONDS, audio.length / SAMPLE_RATE));
-  if (pieces.length === 0) throw new SpeechError('녹음에서 소리를 찾지 못했습니다.');
+  if (pieces.length === 0) throw new SpeechError(`녹음에서 말소리를 찾지 못했습니다. ${WRITE_DOWN}`);
 
   const worker = new Worker(new URL('./speech-worker.ts', import.meta.url), { type: 'module' });
   try {
     const text = await new Promise<string>((resolve, reject) => {
       signal.addEventListener('abort', () => reject(new SpeechCanceled()));
-      worker.onerror = () => reject(new SpeechError('받아쓰기를 시작하지 못했습니다.'));
+      worker.onerror = () => reject(new SpeechError(`받아쓰기를 시작하지 못했습니다. ${WRITE_DOWN}`));
       worker.onmessage = ({ data }: MessageEvent<SpeechEvent>) => {
         if (data.type === 'download') onStatus(`받아쓰기 파일을 준비하는 중… ${data.percent}%`);
         if (data.type === 'progress') onStatus(`${length} 길이의 녹음을 받아쓰는 중…${data.percent ? ` ${data.percent}%` : ''}`);
@@ -76,7 +80,7 @@ export async function transcribe(
             new SpeechError(
               data.stage === 'load'
                 ? '받아쓰기 파일을 준비하지 못했습니다. 인터넷 연결과 남은 저장 공간을 확인하세요.'
-                : '녹음을 받아쓰지 못했습니다.',
+                : LISTEN_FAILED,
             ),
           );
         }

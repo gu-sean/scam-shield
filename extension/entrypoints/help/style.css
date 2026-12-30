@@ -1,3 +1,4 @@
+/* 놀란 사람이 훑어 고르기 쉽게 크기를 맞추고, 가장 급한 송금은 맨 위 한 줄을 다 씀 */
 .situations {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17em), 1fr));
@@ -7,25 +8,30 @@
 .ss .situations .btn {
   justify-content: flex-start;
   min-height: 3.2em;
-  padding: 0.6em 1.1em;
   text-align: left;
+}
+
+.situations .btn:first-child {
+  grid-column: 1 / -1;
 }
 
 .ss .situations [aria-pressed='true'] {
   border-color: var(--ss-brand);
-  background: var(--ss-brand-bg);
-  color: var(--ss-brand);
-  box-shadow: inset 0 0 0 1px var(--ss-brand);
+  background: var(--ss-brand);
+  color: var(--ss-on-brand);
 }
 
 .steps {
   counter-reset: step;
+  padding: 0;
+  border-top: 1px solid var(--ss-border);
   list-style: none;
 }
 
 .steps > li {
   position: relative;
-  padding: 1em 0 1em 2.8em;
+  padding: 1.1em 0 1.1em 2.9em;
+  border-bottom: 1px solid var(--ss-border);
   counter-increment: step;
 }
 
@@ -37,15 +43,15 @@
   width: 1.9em;
   height: 1.9em;
   border-radius: 999px;
-  background: var(--ss-brand-bg);
-  color: var(--ss-brand);
+  background: var(--ss-high-fill);
+  color: var(--ss-high-on);
   font-weight: 700;
   line-height: 1.9;
   text-align: center;
 }
 
 .steps h3 {
-  font-size: 1.05em;
+  font-size: 1.15em;
 }
 
 .calls {
@@ -65,8 +71,10 @@
 }
 
 .calls b {
-  margin-right: 0.2em;
-  font-size: 1.35em;
+  margin-right: 0.15em;
+  font-size: 1.7em;
+  line-height: 1.3;
+  vertical-align: -0.08em;
 }
 
 .out {

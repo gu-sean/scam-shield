@@ -1,9 +1,11 @@
 import { browser } from 'wxt/browser';
 import type { Risk } from '@/lib/api';
-import { analyzeUrl, extractHost, hostPrefix, type LocalSignal } from '@/lib/domain';
-import { reportStatus } from '@/lib/copy';
+import type { Brand } from '@/lib/brands';
+import { analyzeUrl, extractHost, hostPrefix, isOfficial, type LocalSignal } from '@/lib/domain';
+import { notChecked, reportStatus } from '@/lib/copy';
 import { listingSite, readListing } from '@/lib/listing';
-import type { CheckTextReply, CheckUrlReply, Message, ReportReply, TextCheckOutcome } from '@/lib/messages';
+import type { LinkOutcome } from '@/lib/link';
+import type { CheckLinkReply, CheckTextReply, CheckUrlReply, Message, Recheck, ReportReply, TextCheckOutcome } from '@/lib/messages';
 import { judgePage, readPage } from '@/lib/page';
 import { getCachedBrands, getCachedPrefixes, getSettings, saveSettings } from '@/lib/settings';
 import { helpFor, type Situation } from '@/lib/help';
@@ -11,7 +13,7 @@ import { type ReportOutcome, setLargeText, showBusy, showError, showLinkResult, 
 
 /** 이 페이지의 자동 검사 결과. null이면 아직 검사하지 않음: 팝업이 '문제 없음'으로 보여 주지 않게 함 */
 let siteRisk: Risk | null = null;
-/** 닫은 경고를 팝업의 '이유 보기'로 다시 띄움 */
+/** 닫은 경고를 팝업의 '경고 다시 보기'로 다시 띄움 */
 let warnAgain: (() => void) | null = null;
 
 /** 확장이 업데이트되거나 꺼져 연결이 끊겼는지 */
@@ -46,16 +48,9 @@ export default defineContentScript({
         setLargeText(largeText);
         if (message.type === 'show-warning') warnAgain?.();
         if (message.type === 'show-busy') showBusy(message.link ? 'link' : 'text');
-        if (message.type === 'show-link-result') {
-          const { outcome } = message;
-          const kind = outcome.result.risk === 'low' ? 'false_negative' : 'false_positive';
-          showLinkResult(outcome, {
-            onHelp: () => openHelp('info'),
-            onFeedback: () => send({ type: 'send-feedback', kind, target: 'url', input: outcome.url }),
-          });
-        }
+        if (message.type === 'show-link-result') showLink(message.outcome);
         if (message.type === 'show-text-result') showOutcome(message.outcome);
-        if (message.type === 'show-error') showError(message.message);
+        if (message.type === 'show-error') showError(message.message, () => checkAgain(message.again));
       });
     });
 
@@ -81,7 +76,7 @@ export default defineContentScript({
       local.push({ code: 'BLOCKLIST_PREFIX', message: '위험 사이트 목록에 있는 주소와 비슷합니다' });
     }
     if (local.length === 0) siteRisk = 'low';
-    else if (await warnIfRisky(pageUrl, local)) return;
+    else if (await warnIfRisky(pageUrl, local, brands)) return;
     if (!settings.pageCheck) return;
 
     // 사용자가 켰을 때만: 로그인 화면 내용을 확장 안에서 봄. 로그인 칸을 늦게 그리는 사이트가 있어 세 번 봄
@@ -91,7 +86,7 @@ export default defineContentScript({
       const url = location.origin + location.pathname;
       const found = judgePage(readPage(document, url), brands);
       if (found.length === 0) continue;
-      await warnIfRisky(url, found);
+      await warnIfRisky(url, found, brands);
       return;
     }
   },
@@ -107,7 +102,7 @@ function warn(warning: UrlWarning): ReturnType<typeof showUrlWarning> {
 const SLOW_MS = 2500;
 
 /** 서버에 확인하고 '주의' 이상이면 경고창을 띄움. 띄웠으면 true */
-async function warnIfRisky(pageUrl: string, local: LocalSignal[]): Promise<boolean> {
+async function warnIfRisky(pageUrl: string, local: LocalSignal[], brands: Brand[]): Promise<boolean> {
   const host = extractHost(pageUrl);
   let ignored = false;
   const onIgnore = async () => {
@@ -121,6 +116,7 @@ async function warnIfRisky(pageUrl: string, local: LocalSignal[]): Promise<boole
   const branded = local.find((s) => s.brand);
   const officialDomain = branded?.official ?? branded?.brand?.official_domains[0];
   const localOfficial = officialDomain ? `https://${officialDomain}` : null;
+  const brandOf = (url: string | null) => (url ? brands.find((b) => isOfficial(extractHost(url), b))?.name : undefined);
   const onFeedback = () =>
     send({ type: 'send-feedback', kind: 'false_positive', target: 'url', input: pageUrl });
 
@@ -133,6 +129,7 @@ async function warnIfRisky(pageUrl: string, local: LocalSignal[]): Promise<boole
       risk: 'caution',
       reasons,
       officialUrl: localOfficial,
+      brand: brandOf(localOfficial),
       attribution: [],
       advisoryUrl: null,
       learnMoreUrl: null,
@@ -163,6 +160,7 @@ async function warnIfRisky(pageUrl: string, local: LocalSignal[]): Promise<boole
       risk: reply.data.risk,
       reasons: reply.data.reasons.map((r) => r.message),
       officialUrl: reply.data.official_url ?? localOfficial,
+      brand: brandOf(reply.data.official_url ?? localOfficial),
       attribution: reply.data.attribution,
       advisoryUrl: reply.data.advisory_url,
       learnMoreUrl: reply.data.learn_more_url,
@@ -205,7 +203,7 @@ function watchListingPages(): void {
     button = null;
     const site = listingSite(location.href);
     if (!site) return;
-    button = showTradeButton(site.name, async () => {
+    const run = async (): Promise<void> => {
       if (disconnected()) return showStale();
       const { largeText } = await getSettings();
       setLargeText(largeText);
@@ -223,17 +221,48 @@ function watchListingPages(): void {
       }
       if (moved()) return mine.close();
       if (!text) {
-        mine.close = showError('게시글 내용을 읽지 못했습니다. 글을 드래그한 뒤 우클릭 → "사기 의심 검사"를 써 주세요.');
+        mine.close = showError('게시글 내용을 읽지 못했습니다. 글을 드래그한 뒤 우클릭 → "사기인지 검사"를 써 주세요.');
         return;
       }
       const reply = await ask<CheckTextReply>({ type: 'check-text', text, listing: true });
       if (moved()) return mine.close();
       if (reply?.ok) mine.close = showOutcome(reply.data, 'trade');
-      else mine.close = showError(reply?.error ?? '검사 결과를 받지 못했습니다. 이 페이지를 새로고침하고 다시 시도하세요.');
-    });
+      else mine.close = showError(reply?.error ?? notChecked(NO_REPLY, 'text'), () => void run());
+    };
+    button = showTradeButton(site.name, run);
   };
   update();
   setInterval(update, 1000);
+}
+
+const NO_REPLY = '검사 결과를 받지 못했습니다. 이 페이지를 새로고침하고 다시 시도하세요.';
+
+/** 오류 창의 '다시 검사'. 최상위 함수가 자기를 부르면 WXT가 설정을 읽을 때 걷어 내지 못해 빌드가 멈추므로, 안쪽 함수로 되풀이함 */
+function checkAgain(message: Recheck): void {
+  const run = async (): Promise<void> => {
+    if (disconnected()) return showStale();
+    showBusy(message.type === 'check-link' ? 'link' : 'text');
+    let error: string | undefined;
+    if (message.type === 'check-link') {
+      const reply = await ask<CheckLinkReply>(message);
+      if (reply?.ok) return showLink(reply.data);
+      error = reply?.error;
+    } else {
+      const reply = await ask<CheckTextReply>(message);
+      if (reply?.ok) return void showOutcome(reply.data);
+      error = reply?.error;
+    }
+    showError(error ?? notChecked(NO_REPLY, message.type === 'check-link' ? 'link' : 'text'), () => void run());
+  };
+  void run();
+}
+
+function showLink(outcome: LinkOutcome): void {
+  const kind = outcome.result.risk === 'low' ? 'false_negative' : 'false_positive';
+  showLinkResult(outcome, {
+    onHelp: () => openHelp('info'),
+    onFeedback: () => send({ type: 'send-feedback', kind, target: 'url', input: outcome.url }),
+  });
 }
 
 /** 피해 대처 화면을 새 탭에서 열기 */
@@ -248,7 +277,7 @@ async function send(message: Message): Promise<ReportOutcome> {
   return { text: reportStatus(reply), sent: reply?.ok === true };
 }
 
-function showOutcome({ result, masked, identifiers, links }: TextCheckOutcome, help: Situation = helpFor(result)): () => void {
+function showOutcome({ result, masked, identifiers, links, cut, llmError }: TextCheckOutcome, help: Situation = helpFor(result)): () => void {
   return showTextResult(result, links, {
     onHelp: () => openHelp(help),
     onFeedback: () =>
@@ -259,5 +288,5 @@ function showOutcome({ result, masked, identifiers, links }: TextCheckOutcome, h
         input: masked,
       }),
     onReportIdentifiers: identifiers.length ? () => send({ type: 'report-identifiers', identifiers }) : null,
-  });
+  }, { cut, llmError });
 }

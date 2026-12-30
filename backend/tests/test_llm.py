@@ -186,7 +186,7 @@ def test_llm_raises_weak_signal_to_caution(client):
     body = check(client, "텔레그램으로 연락주세요 사진 더 보여드릴게요")
     assert body["llm_used"] and body["risk"] == "caution"
     assert body["summary"] == "판매자가 플랫폼 밖 거래를 유도합니다"
-    assert fake.calls and fake.calls[0][1] == ["외부 메신저 유도"]
+    assert fake.calls and fake.calls[0][1] == ["다른 메신저로 옮기자고 함"]
 
 
 def test_llm_not_called_without_signals_or_when_already_high(client):

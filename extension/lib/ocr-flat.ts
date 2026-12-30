@@ -38,22 +38,26 @@ function medians(small: Uint8Array, w: number, h: number, r: number): Uint8Array
     const top = Math.max(0, y - r);
     const bottom = Math.min(h - 1, y + r);
     count.fill(0);
-    let total = 0;
     let below = 0; // median보다 어두운 칸 수
     let median = 0;
-    const column = (x: number, sign: 1 | -1) => {
-      if (x < 0 || x >= w) return;
-      for (let yy = top; yy <= bottom; yy++) {
-        const v = small[yy * w + x]!;
-        count[v]! += sign;
-        if (v < median) below += sign;
-        total += sign;
-      }
-    };
-    for (let x = 0; x < r; x++) column(x, 1);
-    for (let x = 0; x < w; x++) {
-      column(x + r, 1);
-      column(x - r - 1, -1);
+    // 창의 오른쪽에 새로 드는 세로줄을 더하고 왼쪽으로 나가는 줄을 뺌
+    for (let x = -r; x < w; x++) {
+      const enter = x + r;
+      const leave = x - r - 1;
+      if (enter < w)
+        for (let k = top * w + enter; k <= bottom * w + enter; k += w) {
+          const v = small[k]!;
+          count[v]!++;
+          if (v < median) below++;
+        }
+      if (leave >= 0)
+        for (let k = top * w + leave; k <= bottom * w + leave; k += w) {
+          const v = small[k]!;
+          count[v]!--;
+          if (v < median) below--;
+        }
+      if (x < 0) continue;
+      const total = (Math.min(w - 1, enter) - Math.max(0, x - r) + 1) * (bottom - top + 1);
       const half = total >> 1;
       while (below > half) below -= count[--median]!;
       while (below + count[median]! <= half) below += count[median++]!;
@@ -63,24 +67,42 @@ function medians(small: Uint8Array, w: number, h: number, r: number): Uint8Array
   return out;
 }
 
-/** 칸마다 둘레(REACH)의 가장 작은 값이나 가장 큰 값 */
-function spread(back: Uint8Array, w: number, h: number, pick: (a: number, b: number) => number): Uint8Array {
-  const across = new Uint8Array(w * h);
+/** 칸마다 둘레(REACH)의 가장 큰 값과 가장 작은 값의 차이 */
+function ranges(back: Uint8Array, w: number, h: number): Uint8Array {
+  const least = new Uint8Array(w * h);
+  const most = new Uint8Array(w * h);
   const out = new Uint8Array(w * h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      let v = back[y * w + x]!;
-      for (let k = Math.max(0, x - REACH); k <= Math.min(w - 1, x + REACH); k++) v = pick(v, back[y * w + k]!);
-      across[y * w + x] = v;
+      let low = 255;
+      let high = 0;
+      const end = y * w + Math.min(w - 1, x + REACH);
+      for (let k = y * w + Math.max(0, x - REACH); k <= end; k++) {
+        const v = back[k]!;
+        if (v < low) low = v;
+        if (v > high) high = v;
+      }
+      least[y * w + x] = low;
+      most[y * w + x] = high;
     }
-  for (let y = 0; y < h; y++)
+  for (let y = 0; y < h; y++) {
+    const from = Math.max(0, y - REACH) * w;
+    const to = Math.min(h - 1, y + REACH) * w;
     for (let x = 0; x < w; x++) {
-      let v = across[y * w + x]!;
-      for (let k = Math.max(0, y - REACH); k <= Math.min(h - 1, y + REACH); k++) v = pick(v, across[k * w + x]!);
-      out[y * w + x] = v;
+      let low = 255;
+      let high = 0;
+      for (let k = from + x; k <= to + x; k += w) {
+        if (least[k]! < low) low = least[k]!;
+        if (most[k]! > high) high = most[k]!;
+      }
+      out[y * w + x] = high - low;
     }
+  }
   return out;
 }
+
+/** 배경과의 차이 → 그릴 밝기. 점마다 계산하면 느려서 미리 셈 */
+const SHADE = Uint8ClampedArray.from({ length: 256 }, (_, ink) => 255 - Math.max(0, ink - FAINT) * GAIN);
 
 /** 흰 바탕 검은 글자로 바꿈. 글자는 배경보다 적으므로 둘레의 가운뎃값이 배경이고, 배경과 다른 만큼만 검게 그림 */
 export function flatten({ data: gray, width, height }: Gray, cell: number): Gray {
@@ -93,39 +115,51 @@ export function flatten({ data: gray, width, height }: Gray, cell: number): Gray
       small[y * w + x] = gray[Math.min(height - 1, y * cell + mid) * width + Math.min(width - 1, x * cell + mid)]!;
   const back = medians(small, w, h, RADIUS);
   const data = new Uint8ClampedArray(width * height);
-  const near: number[] = [];
+  const near = new Uint8Array((REACH * 2 + 1) ** 2);
+  const taken = new Uint8Array(256 + 4); // near에 든 밝기와 2 이내인 밝기 (두 칸 밀어 적음)
   // 둘레의 배경이 거의 같은 칸(대부분)은 한 번만 견줌. 카메라로 찍은 사진은 배경이 조금씩 달라 이 구별이 없으면 10초 넘게 걸림
-  const [least, most] = [spread(back, w, h, Math.min), spread(back, w, h, Math.max)];
+  const range = ranges(back, w, h);
   for (let cy = 0; cy < h; cy++) {
+    const yEnd = Math.min(height, (cy + 1) * cell);
     for (let cx = 0; cx < w; cx++) {
       // 말풍선 테두리에서는 안쪽과 바깥쪽 배경이 다 가까이 있음. 가장 비슷한 배경과 견주면 테두리가 사라짐
       const cellAt = cy * w + cx;
-      if (most[cellAt]! - least[cellAt]! <= EVEN) {
+      const xEnd = Math.min(width, (cx + 1) * cell);
+      if (range[cellAt]! <= EVEN) {
         const b = back[cellAt]!;
-        for (let y = cy * cell; y < Math.min(height, (cy + 1) * cell); y++)
-          for (let x = cx * cell; x < Math.min(width, (cx + 1) * cell); x++)
-            data[y * width + x] = 255 - Math.max(0, Math.abs(gray[y * width + x]! - b) - FAINT) * GAIN;
+        for (let y = cy * cell; y < yEnd; y++)
+          for (let at = y * width + cx * cell; at < y * width + xEnd; at++) data[at] = SHADE[Math.abs(gray[at]! - b)]!;
         continue;
       }
-      near.length = 0;
+      let count = 0;
       let low = 255;
       let high = 0;
+      const left = Math.max(0, cx - REACH);
+      const right = Math.min(w - 1, cx + REACH);
       for (let y = Math.max(0, cy - REACH); y <= Math.min(h - 1, cy + REACH); y++)
-        for (let x = Math.max(0, cx - REACH); x <= Math.min(w - 1, cx + REACH); x++) {
-          const b = back[y * w + x]!;
-          if (!near.some((n) => Math.abs(n - b) <= 2)) near.push(b);
-          // 바로 옆 두 배경 사이의 밝기는 확대하며 번진 테두리
-          if (Math.abs(y - cy) <= 1 && Math.abs(x - cx) <= 1) {
-            low = Math.min(low, b);
-            high = Math.max(high, b);
-          }
+        for (let k = y * w + left; k <= y * w + right; k++) {
+          const b = back[k]!;
+          if (taken[b + 2]) continue;
+          near[count++] = b;
+          taken[b] = taken[b + 1] = taken[b + 2] = taken[b + 3] = taken[b + 4] = 1;
         }
-      for (let y = cy * cell; y < Math.min(height, (cy + 1) * cell); y++)
-        for (let x = cx * cell; x < Math.min(width, (cx + 1) * cell); x++) {
-          const v = gray[y * width + x]!;
+      for (let k = 0; k < count; k++) taken.fill(0, near[k]!, near[k]! + 5);
+      // 바로 옆 두 배경 사이의 밝기는 확대하며 번진 테두리
+      for (let y = Math.max(0, cy - 1); y <= Math.min(h - 1, cy + 1); y++)
+        for (let x = Math.max(0, cx - 1); x <= Math.min(w - 1, cx + 1); x++) {
+          const b = back[y * w + x]!;
+          if (b < low) low = b;
+          if (b > high) high = b;
+        }
+      for (let y = cy * cell; y < yEnd; y++)
+        for (let at = y * width + cx * cell; at < y * width + xEnd; at++) {
+          const v = gray[at]!;
           let ink = v >= low && v <= high ? 0 : 255;
-          for (const b of near) ink = Math.min(ink, Math.abs(v - b));
-          data[y * width + x] = 255 - Math.max(0, ink - FAINT) * GAIN;
+          for (let k = 0; k < count && ink > FAINT; k++) {
+            const apart = Math.abs(v - near[k]!);
+            if (apart < ink) ink = apart;
+          }
+          data[at] = SHADE[ink]!;
         }
     }
   }

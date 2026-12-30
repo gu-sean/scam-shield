@@ -3,10 +3,10 @@ import { ApiError, api, errorMessage } from '@/lib/api';
 import type { FeedbackKind, Risk, TextCheckResult, UrlCheckResult } from '@/lib/api';
 import type { FileFacts } from '@/lib/file';
 import type { CheckFileReply, CheckLinkReply, CheckTextReply, CheckUrlReply, Message, ReportReply } from '@/lib/messages';
-import { extractIdentifiers, hiddenAddress, type Identifier, maskForServer, maskText, splitText } from '@/lib/mask';
+import { MAX_CHECK, extractIdentifiers, hiddenAddress, type Identifier, maskForServer, maskText, splitText } from '@/lib/mask';
 import { isUnchecked, notChecked, uncheckedSummary } from '@/lib/copy';
-import { analyzeUrl } from '@/lib/domain';
-import { helpFor, helpPath } from '@/lib/help';
+import { analyzeUrl, extractHost, isOfficial } from '@/lib/domain';
+import { helpFor, helpForFile, helpPath } from '@/lib/help';
 import { hostOf, preview, recordHistory, shortName } from '@/lib/history';
 import { FORGET_ALARM, forgetCheck, keepCheck } from '@/lib/kept';
 import { linksInText, linkText, type LinkText, localLinkResult } from '@/lib/link';
@@ -25,7 +25,8 @@ const weight = (r: TextCheckResult) => (r.risk === 'low' ? (isUnchecked(r) ? 1 :
 
 async function checkText(raw: string, listing = false): Promise<CheckTextReply> {
   const text = raw.trim();
-  const parts = splitText(maskText(text));
+  const whole = maskText(text);
+  const parts = splitText(whole);
   if (!parts.length) return { ok: false, error: '검사할 텍스트가 없습니다.' };
   try {
     // 원문은 보내지 않음: 마스킹한 텍스트 + 계좌·전화번호 해시만 전송
@@ -57,7 +58,7 @@ async function checkText(raw: string, listing = false): Promise<CheckTextReply> 
     const { masked } = worst;
     const result = listing ? forListing(worst.result) : worst.result;
     void recordHistory({ at: Date.now(), kind: 'text', risk: result.risk, score: result.score, label: preview(masked), reasons: result.signals, help: helpFor(result), ...((result.risk !== 'low' || isUnchecked(result)) && { actions: result.actions }), ...(isUnchecked(result) ? { unchecked: true, summary: uncheckedSummary(result.summary) } : { summary: result.summary }) });
-    return { ok: true, data: { result, masked, identifiers, llmError, links: linksInText(text, (await getCachedBrands()).brands) } };
+    return { ok: true, data: { result, masked, identifiers, llmError, cut: whole.trim().length > MAX_CHECK, links: linksInText(text, (await getCachedBrands()).brands) } };
   } catch (err) {
     return { ok: false, error: notChecked(errorMessage(err), 'text') };
   }
@@ -103,13 +104,15 @@ async function checkLink(url: string): Promise<CheckLinkReply> {
   if (!result) return { ok: false, error: reply.ok ? '' : notChecked(reply.error, 'link') };
   const text = linkText(url, result.risk, brands);
   recordUrl('link', url, result, text);
-  return { ok: true, data: { url, text, result } };
+  const official = result.official_url;
+  const brand = official ? brands.find((b) => isOfficial(extractHost(official), b))?.name : undefined;
+  return { ok: true, data: { url, text, result, brand } };
 }
 
 async function checkFile(name: string, facts: FileFacts): Promise<CheckFileReply> {
   try {
     const result = await api.checkFile(await getInstallId(), facts);
-    void recordHistory({ at: Date.now(), kind: 'file', risk: result.risk, score: result.score, label: shortName(maskText(name), 120), summary: result.summary, reasons: result.reasons.map((r) => r.message), ...(result.risk !== 'low' && { actions: result.actions }) });
+    void recordHistory({ at: Date.now(), kind: 'file', risk: result.risk, score: result.score, label: shortName(maskText(name), 120), summary: result.summary, reasons: result.reasons.map((r) => r.message), help: helpForFile(result.reasons), ...(result.risk !== 'low' && { actions: result.actions }) });
     return { ok: true, data: result };
   } catch (err) {
     return { ok: false, error: notChecked(errorMessage(err), 'file') };
@@ -165,7 +168,7 @@ async function markTab(tabId: number, risk: Risk, documentId?: string): Promise<
 
 export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(({ reason }) => {
-    browser.contextMenus.create({ id: MENU_ID, title: '사기 의심 검사', contexts: ['selection'] });
+    browser.contextMenus.create({ id: MENU_ID, title: '사기인지 검사', contexts: ['selection'] });
     browser.contextMenus.create({
       id: LINK_MENU_ID,
       title: '링크 검사 (들어가지 않음)',
@@ -195,18 +198,21 @@ export default defineBackground(() => {
         () => false,
       );
     // 창을 띄울 수 없는 탭(설치 전에 열어 둔 탭, PDF, 크롬 화면)에서는 팝업에서 이어서 검사함
-    if (!(await show({ type: 'show-busy', link: link !== null }))) {
-      await keepCheck({ text, run: true });
+    const inPopup = async (kept: Parameters<typeof keepCheck>[0]) => {
+      await keepCheck(kept);
       await browser.action.openPopup().catch(() => browser.tabs.create({ url: browser.runtime.getURL('/popup.html') }));
-      return;
-    }
+    };
+    if (!(await show({ type: 'show-busy', link: link !== null }))) return inPopup({ text, run: true });
+    // 기다리는 사이 탭을 닫았거나 창을 띄울 수 없는 곳으로 옮겼으면 결과를 버리지 않고 팝업에 보여 줌. 실패했으면 팝업에서 다시 검사함
     if (link) {
       const reply = await checkLink(link);
-      await show(reply.ok ? { type: 'show-link-result', outcome: reply.data } : { type: 'show-error', message: reply.error });
+      const shown = await show(reply.ok ? { type: 'show-link-result', outcome: reply.data } : { type: 'show-error', message: reply.error, again: { type: 'check-link', url: link } });
+      if (!shown) await inPopup(reply.ok ? { text, link: reply.data } : { text, run: true });
       return;
     }
     const reply = await checkText(text);
-    await show(reply.ok ? { type: 'show-text-result', outcome: reply.data } : { type: 'show-error', message: reply.error });
+    const shown = await show(reply.ok ? { type: 'show-text-result', outcome: reply.data } : { type: 'show-error', message: reply.error, again: { type: 'check-text', text } });
+    if (!shown) await inPopup(reply.ok ? { text, outcome: reply.data } : { text, run: true });
   });
 
   browser.runtime.onMessage.addListener((message: Message, sender, sendResponse) => {

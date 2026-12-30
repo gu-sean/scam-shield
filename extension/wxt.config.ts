@@ -39,7 +39,7 @@ export default defineConfig({
     return {
       name: 'Scam Shield - 사기 탐지',
       description: '피싱 사이트, 메신저 사칭, 중고거래 사기를 알려진 수법과 비교해 알려줍니다.',
-      // contextMenus: 우클릭 "사기 의심 검사", storage: 설정·설치 ID·목록 캐시, alarms: 목록 주기적 갱신
+      // contextMenus: 우클릭 "사기인지 검사", storage: 설정·설치 ID·목록 캐시, alarms: 목록 주기적 갱신
       permissions: ['storage', 'contextMenus', 'activeTab', 'alarms'],
       // 글자 인식 엔진(WebAssembly)을 확장 화면에서 돌리기 위한 허용. 바깥 스크립트는 여전히 막힘
       content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },

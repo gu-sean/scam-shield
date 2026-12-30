@@ -29,16 +29,13 @@ export default function App() {
 
   return (
     <main>
-      <header className="hero">
-        <img src="/icon/128.png" alt="" />
-        <div>
-          <h1>이미 피해를 봤다면</h1>
-          <p className="lead">빠를수록 돈과 정보를 지킬 가능성이 큽니다. 해당하는 것을 고르고 위에서부터 하세요.</p>
-        </div>
+      <header>
+        <h1>먼저 할 일부터 하세요</h1>
+        <p className="lead">빠를수록 돈과 정보를 지킬 가능성이 큽니다.</p>
       </header>
 
       <section>
-        <h2>어떤 일이 있었나요?</h2>
+        <h2>무슨 일이 있었나요?</h2>
         <div className="situations">
           {SITUATIONS.map((s) => (
             <button
@@ -55,8 +52,8 @@ export default function App() {
       </section>
 
       <section ref={steps} aria-live="polite">
-        <h2>이 순서로 하세요</h2>
-        <ol className="card steps">
+        <h2>지금 이렇게 하세요</h2>
+        <ol className="steps">
           {HELP[now].steps.map((step) => (
             <li key={step.title}>
               <h3>{step.title}</h3>

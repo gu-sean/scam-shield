@@ -51,6 +51,11 @@ class RateLimiter:
             day.append(now)
             return True
 
+    def day_full(self, key: str, per_day: int) -> bool:
+        """막힌 까닭이 하루 한도인지 (1분만 기다려서는 풀리지 않음)"""
+        with self._lock:
+            return len(self._day.get(key, ())) >= per_day
+
     def sweep(self, now: float) -> None:
         with self._lock:
             self._sweep(now)
@@ -73,7 +78,14 @@ class RateLimiter:
 
 limiter = RateLimiter()
 
-TOO_MANY = "요청이 너무 많습니다. 잠시 후 다시 시도하세요."
+TOO_MANY = "한꺼번에 너무 많이 검사했습니다. 1분 뒤에 다시 시도하세요."
+DAY_FULL = "하루에 검사할 수 있는 횟수를 넘었습니다. 내일 다시 시도하세요."
+
+
+def _allow(key: str, per_minute: int, per_day: int) -> None:
+    if not limiter.check(key, per_minute, per_day):
+        detail = DAY_FULL if limiter.day_full(key, per_day) else TOO_MANY
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail)
 
 
 def ip_key(client_ip: str) -> str:
@@ -94,10 +106,8 @@ def require_install_id(
 ) -> str:
     client_ip = request.client.host if request.client else "unknown"
     # IP 한도를 먼저 봄: 막힌 IP가 지어낸 설치 ID로 설치별 기록을 늘리지 못하게
-    if not limiter.check(f"ip:{ip_key(client_ip)}", settings.rate_limit_ip_per_minute, settings.rate_limit_ip_per_day):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, TOO_MANY)
-    if not limiter.check(f"install:{x_install_id}", settings.rate_limit_per_minute, settings.rate_limit_per_day):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, TOO_MANY)
+    _allow(f"ip:{ip_key(client_ip)}", settings.rate_limit_ip_per_minute, settings.rate_limit_ip_per_day)
+    _allow(f"install:{x_install_id}", settings.rate_limit_per_minute, settings.rate_limit_per_day)
     return x_install_id
 
 

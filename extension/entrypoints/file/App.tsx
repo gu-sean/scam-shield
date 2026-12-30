@@ -8,9 +8,9 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { browser } from 'wxt/browser';
 import { CopyResult, ErrorNote, Icon, TextReports, LinkCard, VerdictCard, type VerdictProps } from '@/components/ui';
-import { AUTO_NOTE, LLM_NOTE, REPORTED_IDENTIFIER_NOTE, resultText, RISK_LABEL, UNCHECKED_LABEL } from '@/lib/copy';
+import { AUTO_NOTE, FILE_LABEL, LLM_NOTE, notChecked, REPORTED_IDENTIFIER_NOTE, resultText, RISK_LABEL, UNCHECKED_LABEL } from '@/lib/copy';
 import { inspectFile } from '@/lib/file';
-import { helpFor } from '@/lib/help';
+import { helpFor, helpForFile } from '@/lib/help';
 import { shortName } from '@/lib/history';
 import { ICONS } from '@/lib/icons';
 import { readImage } from '@/lib/image';
@@ -18,9 +18,10 @@ import type { CheckFileReply, CheckLinkReply, CheckTextReply, Message, TextCheck
 import { MAX_CHECK, TOO_LONG_NOTE } from '@/lib/mask';
 import type { LinkOutcome } from '@/lib/link';
 import { looksLikeTransferProof, qrUrl } from '@/lib/ocr-text';
+import type { QrMark } from '@/lib/qr';
 import { pickFiles, takePhotos } from '@/lib/photos';
 import { getSettings } from '@/lib/settings';
-import { MODEL_SIZE, modelReady, removeModel, SpeechCanceled, SpeechError, transcribe } from '@/lib/speech';
+import { LISTEN_FAILED, MODEL_SIZE, modelReady, removeModel, SpeechCanceled, SpeechError, transcribe } from '@/lib/speech';
 import { isAudioName, MAX_SECONDS } from '@/lib/speech-text';
 
 interface Verdict extends VerdictProps {
@@ -38,13 +39,14 @@ const sizeText = (n: number) =>
   n === 0 ? '0KB' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024)).toLocaleString()}KB` : `${(n / 1024 / 1024).toFixed(1)}MB`;
 const PERCENT = /\d+%$/;
 const TITLE = document.title;
+const QR_TITLE = 'QR 코드 속 주소';
 const NO_REPLY = '검사 결과를 받지 못했습니다. 다시 시도하세요.';
 const advisoryOf = (r: { attribution: string[]; advisory_url: string | null }) =>
   r.advisory_url && r.attribution[0] ? { label: r.attribution[0], url: r.advisory_url } : undefined;
 
 async function checkText(text: string, title: string): Promise<Verdict> {
   const reply: CheckTextReply | undefined = await browser.runtime.sendMessage({ type: 'check-text', text } satisfies Message);
-  if (!reply?.ok) throw new Error(reply?.error ?? NO_REPLY);
+  if (!reply?.ok) throw new Error(reply?.error ?? notChecked(NO_REPLY, 'text'));
   const r = reply.data.result;
   return {
     title,
@@ -54,6 +56,7 @@ async function checkText(text: string, title: string): Promise<Verdict> {
     unchecked: r.unchecked,
     help: helpFor(r),
     links: reply.data.links,
+    cut: reply.data.cut,
     flag: r.reported_identifier ? REPORTED_IDENTIFIER_NOTE : undefined,
     points: r.signals,
     pointStyle: 'chips',
@@ -64,12 +67,15 @@ async function checkText(text: string, title: string): Promise<Verdict> {
   };
 }
 
-async function checkQr(url: string): Promise<Verdict> {
+async function checkQr(url: string, title: string): Promise<Verdict> {
   const reply: CheckLinkReply | undefined = await browser.runtime.sendMessage({ type: 'check-link', url } satisfies Message);
-  if (!reply?.ok) throw new Error(reply?.error ?? NO_REPLY);
+  if (!reply?.ok) throw new Error(reply?.error ?? notChecked(NO_REPLY, 'link'));
   const { risk, score } = reply.data.result;
-  return { title: 'QR 코드 속 주소', risk, score, link: reply.data, points: [], pointStyle: 'list', actions: [], hint: '' };
+  return { title, risk, score, link: reply.data, points: [], pointStyle: 'list', actions: [], hint: '' };
 }
+
+/** 사진 읽기가 이만큼 걸리면 안내를 더함 */
+const SLOW_AFTER = 10_000;
 
 export default function App() {
   const [file, setFile] = useState<{ name: string; size: number } | null>(null);
@@ -82,7 +88,7 @@ export default function App() {
   const [previews, setPreviews] = useState<string[]>([]);
   /** 여러 개를 넣었는데 다 검사하지 않을 때 */
   const [left, setLeft] = useState<string | null>(null);
-  const [read, setRead] = useState<{ text: string; qr: string | null; from: '사진' | '녹음'; note?: string } | null>(null);
+  const [read, setRead] = useState<{ text: string; marks: (QrMark & { photo: number })[]; from: '사진' | '녹음'; note?: string } | null>(null);
   const [audio, setAudio] = useState<{ file: File; ready: boolean } | null>(null);
   const [savedModel, setSavedModel] = useState<boolean | 'removed'>(false);
   const stop = useRef<AbortController | null>(null);
@@ -130,7 +136,7 @@ export default function App() {
 
   // 오래 걸리는 동안 다른 탭을 보는 사람은 탭 제목으로 앎
   const worst = verdicts[0];
-  const news = busy ?? (error ? '검사하지 못했습니다' : worst ? (worst.link?.text.title ?? (worst.unchecked ? UNCHECKED_LABEL : RISK_LABEL[worst.risk])) : read && '다 읽었습니다');
+  const news = busy ?? (error ? '검사하지 못했습니다' : worst ? (worst.link?.text.title ?? (worst.unchecked ? UNCHECKED_LABEL : (worst.label ?? RISK_LABEL[worst.risk]))) : read && '다 읽었습니다');
   useEffect(() => {
     document.title = news ? `${news} - Scam Shield` : TITLE;
   }, [news]);
@@ -144,15 +150,30 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', ask);
   }, [listening]);
 
+  // 큰 사진이나 느린 컴퓨터에서는 1분 넘게 걸림. 기다리지 않아도 되는 길을 알려 줌
+  const readingPhoto = busy !== null && previews.length > 0 && !read && !audio;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!readingPhoto) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [readingPhoto]);
+
   useEffect(() => () => previews.forEach((p) => URL.revokeObjectURL(p)), [previews]);
 
   // 결과는 화면 아래쪽에 생기므로 첫 결과로 옮겨 감
   useEffect(() => {
     if (verdicts.length === 0) return;
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 다른 탭을 보는 동안에는 부드럽게 옮기는 동작이 멈춰 있음
+    const smooth = !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const first = results.current?.querySelector<HTMLElement>('.result');
     first?.focus({ preventScroll: true });
-    first?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+    // 화면보다 긴 결과를 가운데에 맞추면 판정이 위로 잘려 나감
+    const fits = first && first.offsetHeight < window.innerHeight * 0.8;
+    first?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: fits ? 'center' : 'start' });
   }, [verdicts]);
 
   /** 화면을 바로 바꾸고, 누른 버튼이 사라져 초점을 잃었으면 다음에 누를 곳으로 옮김 */
@@ -209,7 +230,7 @@ export default function App() {
         setPreviews(list.map((f) => URL.createObjectURL(f)));
         const texts: string[] = [];
         const failed: File[] = [];
-        let qr: string | null = null;
+        const marks: (QrMark & { photo: number })[] = [];
         const stopped = new Promise<null>((resolve) => signal.addEventListener('abort', () => resolve(null)));
         for (const [i, photo] of list.entries()) {
           const which = list.length > 1 ? `사진 ${i + 1}/${list.length}` : '사진';
@@ -226,8 +247,8 @@ export default function App() {
             failed.push(photo);
             continue;
           }
+          marks.push(...found.qrs.map((qr) => ({ ...qr, photo: texts.length })));
           texts.push(found.text.trim());
-          qr ??= found.qr;
         }
         if (failed.length === list.length) throw new Error(failure);
         // 한 장이 깨졌다고 나머지까지 버리지 않음
@@ -238,14 +259,14 @@ export default function App() {
         }
         const text = texts.filter(Boolean).join('\n');
         changeAndFocus(() => {
-          setRead({ text, qr, from: '사진', note: signal.aborted ? '사진 읽기를 멈췄습니다.' : undefined });
+          setRead({ text, marks, from: '사진', note: signal.aborted ? '사진 읽기를 멈췄습니다.' : undefined });
           setBusy(null);
         }, readBox);
       } else if (facts.kind === 'other' && facts.signals.length === 0 && isAudioName(picked.name)) {
         const ready = await modelReady();
         if (current()) setAudio({ file: picked, ready });
       } else {
-        failure = NO_REPLY;
+        failure = notChecked(NO_REPLY, 'file');
         setBusy('검사 중…');
         const reply: CheckFileReply | undefined = await browser.runtime.sendMessage({
           type: 'check-file',
@@ -254,7 +275,7 @@ export default function App() {
         } satisfies Message);
         if (!current()) return;
         if (!reply?.ok) {
-          setError(reply?.error ?? NO_REPLY);
+          setError(reply?.error ?? failure);
           setRetry(picked);
         } else {
           const r = reply.data;
@@ -268,8 +289,9 @@ export default function App() {
               summary: r.summary,
               points: r.reasons.map((x) => x.message),
               pointStyle: 'list',
+              label: FILE_LABEL[r.risk],
               actions: r.actions,
-              help: 'app',
+              help: helpForFile(r.reasons),
               hint: `${listed} ${AUTO_NOTE}`,
               contentUnread: r.risk === 'low' && facts.kind !== 'archive',
             },
@@ -300,7 +322,7 @@ export default function App() {
       if (current()) {
         const note = cut ? `녹음이 길어 앞 ${MAX_SECONDS / 60}분만 받아썼습니다.` : undefined;
         changeAndFocus(() => {
-          setRead({ text, qr: null, from: '녹음', note });
+          setRead({ text, marks: [], from: '녹음', note });
           setAudio(null);
           setBusy(null);
         }, readBox);
@@ -309,14 +331,20 @@ export default function App() {
       if (current())
         changeAndFocus(() => {
           setBusy(null);
-          if (!(e instanceof SpeechCanceled)) setError(e instanceof SpeechError ? e.message : '녹음을 받아쓰지 못했습니다.');
+          if (!(e instanceof SpeechCanceled)) setError(e instanceof SpeechError ? e.message : LISTEN_FAILED);
         }, listenButton);
     }
     setSavedModel(await modelReady());
   }
 
-  const link = read?.qr ? qrUrl(read.qr) : null;
-  const canCheck = !busy && read !== null && (read.text.trim() !== '' || link !== null);
+  const qrs = [...new Set(read?.marks.map((m) => m.data))];
+  /** 여러 개면 사진 위의 번호와 같은 번호를 붙임 */
+  const numbered = (title: string, i: number) => (qrs.length > 1 ? `${i + 1}번 ${title}` : title);
+  const qrLinks = qrs.flatMap((qr, i) => {
+    const url = qrUrl(qr);
+    return url ? [{ url, title: numbered(QR_TITLE, i) }] : [];
+  });
+  const canCheck = !busy && read !== null && (read.text.trim() !== '' || qrLinks.length > 0);
 
   async function checkRead() {
     if (!read || !canCheck) return;
@@ -325,7 +353,7 @@ export default function App() {
     setError(null);
     setVerdicts([]);
     try {
-      const jobs = [...(link ? [checkQr(link)] : []), ...(read.text.trim() ? [checkText(read.text, `${read.from} 속 글`)] : [])];
+      const jobs = [...qrLinks.map(({ url, title }) => checkQr(url, title)), ...(read.text.trim() ? [checkText(read.text, `${read.from} 속 글`)] : [])];
       const done = await Promise.allSettled(jobs);
       if (turn !== latest.current) return;
       // 하나가 실패해도 나온 결과는 보여 줌. 더 위험한 결과가 먼저
@@ -333,11 +361,11 @@ export default function App() {
       setVerdicts(got.sort((a, b) => b.score - a.score));
       const failed = done.find((d) => d.status === 'rejected');
       if (failed) {
-        const why = failed.reason instanceof Error ? failed.reason.message : NO_REPLY;
-        setError(got.length ? `${got[0]!.title === 'QR 코드 속 주소' ? '글은' : 'QR 코드는'} 검사하지 못했습니다. ${why}` : why);
+        const why = failed.reason instanceof Error ? failed.reason.message : notChecked(NO_REPLY, 'text');
+        setError(got.length ? `${failed === done.at(-1) && read.text.trim() ? '글은' : 'QR 코드는'} 검사하지 못했습니다. ${why}` : why);
       }
     } catch {
-      if (turn === latest.current) setError(NO_REPLY);
+      if (turn === latest.current) setError(notChecked(NO_REPLY, 'text'));
     }
     if (turn === latest.current) setBusy(null);
   }
@@ -345,7 +373,19 @@ export default function App() {
   const photos = previews.length > 0 && (
     <div className="photos">
       {previews.map((src, i) => (
-        <img key={src} className="preview" src={src} alt={previews.length > 1 ? `검사할 사진 ${i + 1}` : '검사할 사진'} />
+        <span key={src} className="shot">
+          <img className="preview" src={src} alt={previews.length > 1 ? `검사할 사진 ${i + 1}` : '검사할 사진'} />
+          {/* 오른쪽 목록과 결과의 번호가 사진의 어느 QR인지 */}
+          {qrs.length > 1 &&
+            read?.marks.map(
+              (m, k) =>
+                m.photo === i && (
+                  <span key={k} className="mark" aria-hidden="true" style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%` }}>
+                    {qrs.indexOf(m.data) + 1}
+                  </span>
+                ),
+            )}
+        </span>
       ))}
     </div>
   );
@@ -364,17 +404,19 @@ export default function App() {
           )}
         </p>
       )}
+      {slow && (
+        <p className="slow">
+          시간이 걸리고 있습니다. 다른 탭을 보고 계셔도 됩니다. 기다리기 어려우면 "그만 읽기"를 누르고 글을 직접 적으세요.
+        </p>
+      )}
     </div>
   );
 
   return (
     <main>
-      <header className="hero">
-        <img src="/icon/128.png" alt="" />
-        <div>
-          <h1>사진·녹음·파일 검사</h1>
-          <p className="lead">고른 것은 이 컴퓨터 안에서만 읽습니다. 파일을 실행하지 않습니다.</p>
-        </div>
+      <header>
+        <h1>사진·녹음·파일 검사</h1>
+        <p className="lead">고른 것은 이 컴퓨터 안에서만 읽습니다. 파일을 실행하지 않습니다.</p>
       </header>
 
       <div className="flow">
@@ -392,11 +434,10 @@ export default function App() {
           ) : (
             <>
               <span>
-                <strong>검사할 것을 여기에 끌어다 놓으세요</strong>
-                <small>문자·채팅 캡처, QR 코드, 통화 녹음, 앱 설치 파일(.apk), 압축 파일, 문서</small>
+                <strong>검사할 것을 여기에 놓으세요</strong>
               </span>
               {/* 모양만 버튼: 실제로는 칸 전체를 덮은 파일 입력이 눌림 */}
-              <span className="btn primary">파일 고르기</span>
+              <span className="btn primary">내 컴퓨터에서 고르기</span>
               <small>캡처한 화면은 Ctrl + V로 바로 붙여넣을 수 있습니다. 긴 대화는 여러 장을 함께 고르세요</small>
             </>
           )}
@@ -410,6 +451,20 @@ export default function App() {
             }}
           />
         </label>
+
+        {!file && (
+          <ul className="accepts">
+            <li>
+              <strong>사진</strong> 대화 캡처나 QR 코드 속 글과 주소를 읽습니다
+            </li>
+            <li>
+              <strong>녹음</strong> 통화 녹음을 글로 받아써 검사합니다
+            </li>
+            <li>
+              <strong>파일</strong> 앱 설치 파일(.apk), 문서, 압축 파일을 살펴봅니다
+            </li>
+          </ul>
+        )}
 
         {audio && (
           <section className="panel">
@@ -446,13 +501,13 @@ export default function App() {
           <section className={`panel read${previews.length ? ' with-photo' : ''}`}>
             {photos}
             <div className="fields">
-              {read.qr && (
-                <div className="qr">
-                  <strong>QR 코드 내용</strong>
-                  <span>{read.qr}</span>
-                  {!link && <small>웹 주소가 아니라서 검사하지 않습니다. 모르는 곳의 QR이면 쓰지 마세요.</small>}
+              {qrs.map((qr, i) => (
+                <div key={qr} className="qr">
+                  <strong>{numbered('QR 코드 내용', i)}</strong>
+                  <span>{qr}</span>
+                  {!qrUrl(qr) && <small>웹 주소가 아니라서 검사하지 않습니다. 모르는 곳의 QR이면 쓰지 마세요.</small>}
                 </div>
-              )}
+              ))}
               <label htmlFor="read-text">{read.from === '사진' ? '사진에서 읽은 글' : '녹음을 받아쓴 글'}</label>
               <textarea
                 ref={readBox}
@@ -472,7 +527,9 @@ export default function App() {
               />
               <p id="read-note" className="note">
                 {read.note}{' '}
-                {!read.text.trim() ? (
+                {!read.text.trim() && qrLinks.length > 0 ? (
+                  'QR 코드만 읽었습니다. "사기인지 검사"를 누르면 그 주소를 검사합니다. '
+                ) : !read.text.trim() ? (
                   read.from === '사진' ? (
                     '글자가 크고 또렷한 캡처를 쓰거나, 내용을 위 칸에 직접 적어 주세요.'
                   ) : (
@@ -501,7 +558,7 @@ export default function App() {
                 title="Ctrl + Enter"
                 onClick={() => void checkRead()}
               >
-                사기 의심 검사
+                사기인지 검사
               </button>
             </div>
           </section>
@@ -515,6 +572,7 @@ export default function App() {
           </button>
         )}
         <div ref={results} className="results">
+          {verdicts.length > 1 && <p className="count">결과가 {verdicts.length}개입니다. 위험한 것부터 보여 줍니다.</p>}
           {verdicts.map(({ hint, contentUnread, advisory, outcome, link, ...card }) =>
             link ? (
               <LinkCard key={card.title} title={card.title} outcome={link} />
@@ -553,11 +611,11 @@ export default function App() {
         <h2>서버로 보내는 정보</h2>
         <ul className="facts">
           <li>
-            <strong>사진·녹음</strong>: "사기 의심 검사"를 누를 때만, 읽은 글(번호를 가린 것)과 QR 속 주소를 보냅니다.
+            <strong>사진·녹음</strong>: "사기인지 검사"를 누를 때만, 읽은 글(번호를 가린 것)과 QR 속 주소를 보냅니다.
             사진과 녹음은 보내지 않습니다.
           </li>
           <li>
-            <strong>파일</strong>: 파일의 지문(SHA-256 해시)·형식·수상한 점만 보냅니다. 지문으로 내용을 되살릴 수 없고, 악성
+            <strong>파일</strong>: 파일을 바꾼 값(해시)·형식·수상한 점만 보냅니다. 이 값으로 내용을 되살릴&nbsp;수&nbsp;없고, 악성
             파일 목록(abuse.ch MalwareBazaar)에서 찾아보는 데 씁니다.
           </li>
         </ul>

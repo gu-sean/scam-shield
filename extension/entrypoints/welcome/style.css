@@ -2,7 +2,7 @@
 .uses {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(18em, 100%), 1fr));
-  gap: 0.75em;
+  gap: 0 1.8em;
   margin-bottom: 0.7em;
   padding: 0;
   list-style: none;
@@ -11,19 +11,14 @@
 .uses li {
   display: flex;
   gap: 0.9em;
-  padding: 1em 1.1em;
-  border: 1px solid var(--ss-border);
-  border-radius: var(--ss-radius);
-  background: var(--ss-surface);
+  padding: 0.9em 0;
+  border-top: 1px solid var(--ss-border);
 }
 
 .uses .icon {
   align-self: flex-start;
-  padding: 0.35em;
-  border-radius: var(--ss-radius-sm);
-  background: var(--ss-brand-bg);
   color: var(--ss-brand);
-  font-size: 1.5em;
+  font-size: 1.8em;
 }
 
 .uses .how {

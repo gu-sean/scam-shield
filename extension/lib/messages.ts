@@ -25,12 +25,15 @@ export type Message =
   | { type: 'show-busy'; link?: boolean }
   /** 링크 우클릭 검사의 결과 */
   | { type: 'show-link-result'; outcome: LinkOutcome }
-  /** 페이지 위 창에서 '이미 피해를 봤다면'을 눌렀을 때. 콘텐츠 스크립트는 확장 화면을 직접 열 수 없음 */
+  /** 페이지 위 창에서 '이미 돈이나 정보를 보냈어요'를 눌렀을 때. 콘텐츠 스크립트는 확장 화면을 직접 열 수 없음 */
   | { type: 'open-help'; situation: Situation }
   | { type: 'show-text-result'; outcome: TextCheckOutcome }
   | { type: 'send-feedback'; kind: FeedbackKind; target: 'url' | 'text'; input: string }
   | { type: 'report-identifiers'; identifiers: Identifier[] }
-  | { type: 'show-error'; message: string };
+  /** again: '다시 검사'를 누르면 보낼 메시지 */
+  | { type: 'show-error'; message: string; again: Recheck };
+
+export type Recheck = { type: 'check-text'; text: string } | { type: 'check-link'; url: string };
 
 export type Reply<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -42,6 +45,8 @@ export interface TextCheckOutcome {
   /** 내 AI 키로 정밀 판정을 하려다 실패한 까닭 (한도 초과·키 오류). 판정은 규칙 결과 그대로 */
   llmError?: string;
   masked: string;
+  /** 글이 길어 가운데는 검사하지 못했는지 */
+  cut?: boolean;
   /** 글 속 링크가 실제로 가는 곳 */
   links: TextLink[];
   identifiers: Identifier[];

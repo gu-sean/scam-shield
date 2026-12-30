@@ -101,7 +101,7 @@ def _lookalike_letters(host: str) -> list["DomainSignal"]:
             return [
                 DomainSignal(
                     "BRAND_IN_DOMAIN",
-                    f"'{brand.name}' 이름이 들어 있지만 공식 도메인({official})이 아닙니다",
+                    f"'{brand.name}' 이름이 들어 있지만 공식 주소({official})가 아닙니다",
                     brand,
                     official,
                 )
@@ -552,13 +552,13 @@ def analyze_url(url: str) -> list[DomainSignal]:
     if not host:
         return []
     if _is_ip(host):
-        return [DomainSignal("IP_HOST", "도메인 이름 대신 IP 주소로 된 사이트입니다")]
+        return [DomainSignal("IP_HOST", "사이트 이름 없이 숫자로 된 주소입니다")]
     if official_brand(host):
         return []
     if _domain_in_userinfo(url):
         return [DomainSignal("USERINFO_HOST", "'@' 앞의 주소는 꾸밈이고 실제로는 다른 사이트로 갑니다")]
     if _ip_like_prefix(host):
-        return [DomainSignal("IP_LIKE_HOST", "IP 주소처럼 보이게 꾸민 도메인입니다")]
+        return [DomainSignal("IP_LIKE_HOST", "숫자로 된 주소처럼 보이게 꾸민 주소입니다")]
     if _gov_lookalike(host):
         return [DomainSignal("GOV_LOOKALIKE", "한국 정부 기관 이름을 단 주소지만 기관 주소(go.kr)가 아닙니다")]
     if lookalike := _lookalike_letters(host):
@@ -578,7 +578,7 @@ def analyze_url(url: str) -> list[DomainSignal]:
                 signals.append(
                     DomainSignal(
                         "BRAND_IN_DOMAIN",
-                        f"'{brand.name}' 이름이 들어 있지만 공식 도메인({official})이 아닙니다",
+                        f"'{brand.name}' 이름이 들어 있지만 공식 주소({official})가 아닙니다",
                         brand,
                         official,
                     )
@@ -599,7 +599,7 @@ def analyze_url(url: str) -> list[DomainSignal]:
                 signals.append(
                     DomainSignal(
                         "TYPOSQUAT",
-                        f"'{official}'과 철자가 비슷한 도메인입니다",
+                        f"'{official}'과 철자가 비슷한 주소입니다",
                         brand,
                         official,
                     )
