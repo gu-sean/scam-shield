@@ -118,4 +118,4 @@
 - **본문 크기**: 64KB까지. Caddy(`request_body max_size`)와 API(`max_body_size`) 두 곳에서 막음 (413)
 - **API 문서**: 운영에서는 `/docs`, `/openapi.json`을 닫음. 명세는 [openapi.json](openapi.json)
 
-개인정보처리방침: [privacy.md](privacy.md)
+개인정보처리방침: [privacy.md](privacy.md), 공개 주소 `https://138-2-45-136.sslip.io/privacy`

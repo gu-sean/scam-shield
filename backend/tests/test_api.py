@@ -159,6 +159,29 @@ def test_exported_openapi_is_up_to_date():
     assert OUT.read_text(encoding="utf-8") == render(), "uv run python -m app.jobs.export_openapi 를 다시 돌리세요"
 
 
+def test_privacy_page_matches_the_document(client):
+    """웹스토어에 넣는 공개 주소. docs/privacy.md만 고치고 페이지를 다시 만들지 않으면 실패함"""
+    from app.jobs.export_privacy import OUT, SOURCE, render
+
+    assert OUT.read_text(encoding="utf-8") == render(), "uv run python -m app.jobs.export_privacy 를 다시 돌리세요"
+    page = client.get("/privacy")
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
+    assert client.head("/privacy").status_code == 200
+    rows = [r for r in SOURCE.read_text(encoding="utf-8").splitlines() if r.startswith("| ") and "---" not in r]
+    assert page.text.count("<tr>") == len(rows)
+    assert page.text.count("<ul>") == page.text.count("</ul>")
+    assert page.text.count("<li>") == page.text.count("</li>")
+    assert "**" not in page.text
+
+
+def test_privacy_markdown_nested_list_and_escape():
+    from app.jobs.export_privacy import to_html
+
+    html = to_html("- a\n  - b <x>\n- c\n\n끝")
+    assert html.replace("\n", "") == "<ul><li>a<ul><li>b &lt;x&gt;</li></ul></li><li>c</li></ul><p>끝</p>"
+
+
 def test_rate_limiter_is_thread_safe():
     """동기 의존성은 스레드 풀에서 동시에 불림. 동시에 몰려도 예외 없이 한도만큼만 통과해야 함"""
     from concurrent.futures import ThreadPoolExecutor

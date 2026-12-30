@@ -69,6 +69,7 @@ extension/
 | `POST /v1/report/identifier` | 번호·계좌 신고 |
 
 - 명세: [openapi.json](openapi.json). API를 바꾸면 `uv run python -m app.jobs.export_openapi`
+- 개인정보처리방침 페이지: `GET /privacy`. `docs/privacy.md`를 고치면 `uv run python -m app.jobs.export_privacy`
 - 요청량 제한과 결과 캐시는 메모리에 둠 (서버 1대 기준)
 
 ## 검사 흐름

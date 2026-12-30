@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scam Shield 개인정보처리방침</title>
+<style>
+:root { color-scheme: light dark; --ink: #14213d; --line: #d5dcea; --head: #edf2fa; --link: #1d4fa3; --bg: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #e6ebf5; --line: #3a4560; --head: #1e2740; --link: #9dbcf5; --bg: #121829; }
+}
+body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.7; word-break: keep-all;
+  overflow-wrap: anywhere; font-family: Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 1.7rem; line-height: 1.35; }
+h2 { font-size: 1.25rem; margin-top: 2.4em; }
+a { color: var(--link); }
+li { margin: .3em 0; }
+code { font-size: .92em; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: .95rem; }
+th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: var(--head); }
+</style>
+</head>
+<body>
+<main>
+<h1>Scam Shield 개인정보처리방침</h1>
+<ul><li>운영자: gusean
+</li>
+<li>문의: <a href="mailto:guseanco@gmail.com">guseanco@gmail.com</a>
+</li>
+<li>시행일: 2026년 12월 31일
+</li></ul>
+<h2>1. 이 확장이 하는 일</h2>
+<ul><li>피싱 사이트, 메신저 사칭, 중고거래 사기를 알려 주는 크롬 확장입니다.
+</li>
+<li>방문한 사이트의 주소와, 사용자가 직접 검사를 요청한 글·사진·녹음·파일을 분석해 위험도를 보여 줍니다.
+</li></ul>
+<h2>2. 보내는 정보와 보내지 않는 정보</h2>
+<div class="table"><table><tr><th>상황</th><th>검사 서버로 보내는 것</th><th>보내지 않는 것</th></tr>
+<tr><td>위험한 사이트 경고</td><td>확장 안의 규칙(유사 도메인 등)이나 위험 목록 해시와 맞을 때만, 그 페이지의 주소 (<code>#</code> 뒤 제외)</td><td>규칙에 걸리지 않은 사이트의 주소 (방문 기록을 보내지 않음)</td></tr>
+<tr><td>가짜 로그인 화면 찾기 (선택, 기본 꺼짐)</td><td>켰을 때만 로그인 화면의 제목·입력칸 모양·링크가 가리키는 사이트를 브라우저 안에서 보고, 수상할 때만 그 페이지의 주소(<code>?</code> 뒤 제외)와 수상한 점의 이름</td><td>페이지 내용, 입력한 값, 수상하지 않은 페이지의 주소</td></tr>
+<tr><td>링크 검사 (링크를 우클릭해 &quot;링크 검사&quot;를 누르거나, 팝업에 링크만 붙여넣고 검사를 누를 때만)</td><td>그 링크의 주소 (<code>#</code> 뒤 제외)</td><td>링크가 있던 페이지의 주소와 내용</td></tr>
+<tr><td>텍스트 검사 (우클릭, 팝업 붙여넣기, 중고거래 게시글의 &quot;이 거래 검사&quot; 버튼: 누를 때만 게시글 제목·가격·본문을 읽음)</td><td>전화번호·계좌번호·카드번호·주민등록번호·이메일을 가린 텍스트, 계좌·전화번호의 해시(숫자만 SHA-256), 글자를 바꿔 적은 주소가 있었는지 여부</td><td>원문 텍스트, 가리기 전의 번호</td></tr>
+<tr><td>사진 검사 (사진을 고른 뒤 &quot;사기인지 검사&quot;를 누를 때만)</td><td>브라우저 안에서 읽은 글(위 텍스트 검사와 같이 번호를 가린 것과 번호의 해시), QR 코드에 든 웹 주소 (<code>#</code> 뒤 제외)</td><td>사진, 가리기 전의 글, 웹 주소가 아닌 QR 내용</td></tr>
+<tr><td>녹음 검사 (실험. 녹음을 받아쓴 뒤 &quot;사기인지 검사&quot;를 누를 때만)</td><td>브라우저 안에서 받아쓴 글(번호를 가린 것과 번호의 해시)</td><td>녹음, 가리기 전의 글</td></tr>
+<tr><td>파일 검사 (파일을 고를 때만)</td><td>파일의 해시(SHA-256), 형식, 수상한 점의 이름</td><td>파일 내용, 파일 이름</td></tr>
+<tr><td>&quot;잘못된 경고예요&quot;·&quot;사기 같아요&quot;·&quot;사기 링크 같아요&quot;·&quot;사기 사이트 같아요&quot; 신고</td><td>가린 텍스트, 또는 검사했던 주소 (&quot;사기 사이트 같아요&quot;는 사이트 이름만)</td><td>원문 텍스트</td></tr>
+<tr><td>번호·계좌 신고</td><td>번호의 해시와 종류(전화/계좌)</td><td>번호 자체</td></tr>
+</table></div>
+<ul><li><strong>사진·녹음을 잘못 읽은 경우</strong>: 번호가 번호로 보이지 않아 가려지지 않을 수 있습니다. 그래서 읽은 글을 먼저 보여 주고, 사용자가 확인하고 고친 뒤 보내게 합니다.
+</li>
+<li><strong>설치 ID</strong>: 확장을 설치할 때 무작위로 만들며 모든 요청에 붙습니다. 요청량 제한과 중복 신고 방지에만 쓰고, 이름·이메일·계정과 연결하지 않습니다.
+</li>
+<li><strong>IP 주소</strong>: 요청량 제한에 쓰며, 서버 메모리에만 하루쯤 두고 디스크나 접속 기록에는 남기지 않습니다. 번호·계좌 신고에는 한 사람이 여러 번 신고하는 것을 막기 위해 IP 대역의 해시만 함께 저장합니다.
+</li>
+<li><strong>여러 사람의 검사 결과 합치기</strong>
+<ul><li>텍스트 검사에서 글 내용만으로 &#x27;주의&#x27; 이상이 나오면, 신고를 누르지 않아도 그 글에 있던 번호·계좌의 해시를 7일 동안 셉니다.
+</li>
+<li>서로 다른 3곳 이상에서 나온 번호는 다른 사람의 검사에서 참고 신호로 씁니다. 이것만으로 경고하지는 않습니다.
+</li>
+<li>해시는 서버만 아는 값으로 한 번 더 암호화합니다. 설치·네트워크 값도 번호마다 다르게 만들어, 한 사람이 어떤 번호들을 검사했는지 DB에서 이을 수 없습니다.
+</li></ul></li></ul>
+<h2>3. 서버에 저장하는 정보와 보관 기간</h2>
+<div class="table"><table><tr><th>정보</th><th>저장 형태</th><th>보관 기간</th></tr>
+<tr><td>검사 결과 캐시</td><td>입력의 해시와 결과 (서버 메모리)</td><td>최대 1시간 (Safe Browsing 결과는 Google이 정한 기간 이내)</td></tr>
+<tr><td>오탐·미탐 신고</td><td>가린 텍스트 앞 200자 (주소는 <code>https://호스트</code>까지만), 입력 해시, 설치 ID의 해시</td><td>검토 완료 후 90일, 검토 전이라도 180일이 지나면 삭제</td></tr>
+<tr><td>번호·계좌 신고</td><td>번호 해시, 설치 ID의 해시, 신고한 곳의 IP 대역(앞 24비트, IPv6는 앞 48비트)의 해시</td><td>신고 1건당 365일</td></tr>
+<tr><td>위험하다고 나온 글 속 번호의 집계</td><td>번호·설치·IP 대역의 해시를 서버 비밀값으로 다시 암호화한 값 (HMAC), 본 시각</td><td>7일 (지난 것은 하루 한 번 삭제. DB 백업본에는 최대 14일 더 남음)</td></tr>
+<tr><td>운영자가 승인한 신고</td><td>가린 텍스트 (탐지 정확도 평가용 데이터)</td><td>평가에 쓰는 동안</td></tr>
+</table></div>
+<ul><li>원문 텍스트는 저장하지 않습니다.
+</li>
+<li>전화번호는 경우의 수가 적어 해시만으로도 원래 번호를 알아낼 수 있습니다. 그래서 DB에는 운영자만 접근할 수 있습니다.
+</li></ul>
+<p><strong>저장 위치 (국외 이전)</strong></p>
+<ul><li>검사 서버와 DB는 Oracle Corporation의 클라우드(Oracle Cloud Infrastructure) <strong>일본 오사카 지역</strong>에 있습니다.
+</li>
+<li>검사를 요청하면 검사할 텍스트(가린 것)와 주소가 이 서버로 전송되고, 위 표의 정보가 위 기간 동안 저장됩니다.
+</li>
+<li>국외 이전을 원하지 않으면 확장을 쓰지 않거나 지우면 됩니다.
+</li></ul>
+<h2>4. 외부 서비스</h2>
+<p>검사 서버는 판정을 위해 다음 서비스에 정보를 보냅니다.</p>
+<div class="table"><table><tr><th>서비스</th><th>보내는 것</th><th>목적</th></tr>
+<tr><td>Google Safe Browsing</td><td>검사하는 주소 (<code>#</code> 뒤 제외)</td><td>알려진 피싱·악성 사이트 확인</td></tr>
+<tr><td>도메인 등록 정보 서버 (RDAP, .kr은 한국인터넷진흥원)</td><td>검사하는 주소의 도메인 이름</td><td>도메인 생성일 확인</td></tr>
+<tr><td>인증서 기록 검색 (crt.sh)</td><td>등록 정보에서 생성일을 찾지 못한 도메인 이름</td><td>인증서를 처음 받은 날 확인</td></tr>
+<tr><td>악성 파일 목록 (abuse.ch MalwareBazaar)</td><td>파일 검사를 누른 앱·프로그램·스크립트·압축 파일·문서의 해시 (사진 등 다른 파일은 보내지 않음)</td><td>알려진 악성 파일 확인</td></tr>
+<tr><td>LLM 서비스 (운영자가 서버에 키를 넣었을 때만)</td><td>가린 텍스트, 걸린 규칙 이름, 공개 사기 사례 발췌</td><td>문맥 판단. 의심 문구가 있지만 확실하지 않은 메시지(10~69점), 또는 0점이라도 돈을 보내 달라는 말이나 공식 도메인이 아닌 링크가 있는 메시지만 보냅니다</td></tr>
+</table></div>
+<p><strong>자체 분류 모델</strong>: 검사 서버 안에서 가린 텍스트를 판정합니다. 외부로 보내지 않습니다.</p>
+<p><strong>받아쓰기 파일 (선택)</strong>: 녹음 검사에서 &quot;내려받고 받아쓰기&quot;를 누르면 음성 모델 파일(약 77MB)을 Hugging Face(huggingface.co)에서 한 번 내려받습니다. 이때 그 회사에 접속한 IP 주소가 알려지지만, 녹음이나 글은 보내지 않습니다.</p>
+<p><strong>내 AI 키 (선택)</strong></p>
+<ul><li>설정 화면에서 자기 키(Google Gemini 또는 Groq)를 연결하면, 위와 같은 메시지일 때만 확장이 같은 내용(가린 텍스트, 걸린 규칙 이름, 공개 사례 발췌)을 그 회사로 <strong>직접</strong> 보냅니다.
+</li>
+<li>키는 사용자의 브라우저에만 저장하고 검사 서버로 보내지 않습니다.
+</li>
+<li>검사 서버는 AI의 판정(사기·정상·모름과 한 줄 이유)만 받아 점수에 반영하고, 그 결과는 캐시에도 남기지 않습니다.
+</li>
+<li>무료 등급의 AI 서비스는 보낸 글을 서비스 개선에 쓸 수 있습니다. 각 서비스의 정책은 해당 회사의 방침을 따릅니다.
+</li></ul>
+<h2>5. 확장이 브라우저에 저장하는 정보</h2>
+<p>다음 정보는 사용자의 브라우저(<code>chrome.storage.local</code>)에만 저장되며, 확장을 지우면 함께 지워집니다.</p>
+<ul><li>설치 ID
+</li>
+<li>위험한 사이트 경고 켜기/끄기, 가짜 로그인 화면 찾기 켜기/끄기, 큰 글씨, 중고거래 검사 버튼 설정
+</li>
+<li>녹음 검사를 썼다면 받아쓰기 파일 (사진·녹음·파일 검사 화면 아래의 &quot;지우기&quot;로 지움)
+</li>
+<li>내 AI 키를 연결했다면 그 키와 고른 서비스·모델 (설정 화면의 &quot;연결 해제&quot;로 지움)
+</li>
+<li>최근 검사 기록 50건: 위험도·점수·시각·횟수와, 텍스트는 전화·계좌번호를 가린 본문 앞 60자, 주소는 사이트 이름(호스트)만, 파일은 번호를 가린 파일 이름만. 판단한 이유, 결과 문장, 할 일(정해 둔 안내 문구)도 함께 둡니다. 팝업 기록 탭에서 하나씩(&quot;이 기록 지우기&quot;) 또는 한꺼번에(&quot;모두 지우기&quot;) 언제든 지울 수 있습니다.
+</li>
+<li>사용자가 &quot;이 사이트 믿기&quot;로 고른 사이트 목록
+</li>
+<li>보호 브랜드 목록
+</li>
+<li>위험 사이트 해시 목록
+</li></ul>
+<p>다음은 디스크에 쓰지 않고 브라우저 메모리(<code>chrome.storage.session</code>)에만 둡니다.</p>
+<ul><li>팝업에 쓰던 글과 마지막 결과, 창을 띄울 수 없는 탭에서 우클릭 검사한 글: 10분 동안 쓰지 않거나, &quot;새 검사&quot;·&quot;모두 지우기&quot;를 누르거나, 글·링크 기록을 지우거나, 브라우저를 닫으면 지워집니다.
+</li>
+<li>팝업에 붙여넣은 캡처: 사진 검사 화면이 받자마자 지웁니다.
+</li></ul>
+<h2>6. 사용자가 할 수 있는 것</h2>
+<ul><li>처음 설치하면 안내 화면이 열려, 위의 보내는 정보와 보내지 않는 정보를 먼저 보여 주고 위험한 사이트 경고를 켤지 고르게 합니다.
+</li>
+<li>팝업의 설정에서 위험한 사이트 경고를 끌 수 있습니다. 끄면 사이트 주소를 서버로 보내지 않습니다.
+</li>
+<li>&quot;가짜 로그인 화면 찾기&quot;는 직접 켜야 동작하며, 팝업 설정 탭에서 언제든 끌 수 있습니다.
+</li>
+<li>팝업 설정 탭에서 &quot;믿기로 한 사이트&quot; 목록을 확인하고 해제할 수 있습니다.
+</li>
+<li>설정 화면에서 내 AI 키를 연결하거나 해제할 수 있습니다. 연결하지 않으면 텍스트를 AI 회사로 보내지 않습니다.
+</li>
+<li>이미 보낸 신고를 지워 달라는 요청은 <a href="mailto:guseanco@gmail.com">guseanco@gmail.com</a>으로 보낼 수 있습니다. 신고에는 이름이나 이메일이 남지 않고 설치 ID도 해시로만 남으므로, 신고한 글이나 주소와 신고한 때를 함께 적어 주세요. 그래도 어느 신고인지 찾지 못할 수 있습니다.
+</li></ul>
+<h2>7. 판정의 한계</h2>
+<ul><li>자동 판정이라 정상을 위험하다고 하거나, 위험한 것을 놓칠 수 있습니다.
+</li>
+<li>송금이나 정보 입력 전에는 공식 경로로 직접 확인하세요.
+</li></ul>
+<h2>8. 정보 사용의 제한</h2>
+<ul><li>이 확장이 얻은 정보는 사기를 찾아 알리는 데 필요한 만큼만 씁니다. 광고, 판매, 신용도 판단에는 쓰지 않습니다.
+</li>
+<li>정보의 사용은 제한적 사용(Limited Use) 요건을 포함한 <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">Chrome 웹 스토어 사용자 데이터 정책</a>을 지킵니다.
+</li></ul>
+</main>
+</body>
+</html>

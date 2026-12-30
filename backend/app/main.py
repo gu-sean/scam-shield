@@ -1,9 +1,11 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 
 from app import feedback as feedback_mod
 from app import services
@@ -115,6 +117,15 @@ app.add_middleware(
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+# 웹스토어에 넣는 공개 주소. docs/privacy.md를 고치면 app.jobs.export_privacy로 다시 만듦
+_PRIVACY = (Path(__file__).parent / "privacy.html").read_text(encoding="utf-8")
+
+
+@app.api_route("/privacy", methods=["GET", "HEAD"], include_in_schema=False)
+def privacy() -> HTMLResponse:
+    return HTMLResponse(_PRIVACY, headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
 
 
 @app.get("/v1/brands", response_model=list[BrandOut])
