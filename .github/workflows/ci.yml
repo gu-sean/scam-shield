@@ -104,6 +104,8 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk
       - name: E2E
         working-directory: extension
+        env:
+          E2E_RULES_ONLY: "1" # 자체 AI 모델 파일은 저장소에 없음
         run: npm run e2e
       - if: always()
         run: cat api.log

@@ -30,6 +30,7 @@ cd extension; $env:VITE_E2E="1"; npm run build; npm run e2e   # API를 localhost
 | --- | --- |
 | `CHROME` | 브라우저 경로 (Edge도 가능) |
 | `API_BASE` | 다른 API 서버 |
+| `E2E_RULES_ONLY=1` | 자체 AI 모델 없이 띄운 서버로 시험 (CI) |
 | `E2E_SHOTS=1` | 화면 사진을 `extension/e2e-*.png`로 저장 |
 | `E2E_SPEECH=<모델 폴더>;<녹음.wav>` | 받아쓰기까지 확인. 빌드할 때 `VITE_MODEL_HOST=http://127.0.0.1:8769/`도 필요 |
 

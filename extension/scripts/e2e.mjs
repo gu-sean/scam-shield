@@ -96,6 +96,9 @@ const CAPTURE = `<!doctype html><html lang="ko"><body style="margin:0;padding:24
 <div style="background:#fff;border-radius:10px;padding:12px;width:340px;line-height:1.5">[경찰청] 교통법규 위반 벌금 미납 고지 확인 https://police-fine.top 문의 010-1234-5678</div>
 <svg width="198" height="198" viewBox="-4 -4 33 33" shape-rendering="crispEdges" style="background:#fff;margin-top:24px;display:block">${QR_RECTS}</svg></body></html>`;
 
+// 자체 AI 모델 파일은 저장소에 없음: CI처럼 규칙만으로 띄운 서버면 E2E_RULES_ONLY=1
+const RULES_ONLY = process.env.E2E_RULES_ONLY === '1';
+
 // 녹음 받아쓰기는 모델(77MB)이 있을 때만 봄: E2E_SPEECH=<모델 폴더>;<녹음.wav>, 빌드는 VITE_MODEL_HOST=http://127.0.0.1:<PAGE_PORT>/
 const [SPEECH_MODELS, SPEECH_WAV] = (process.env.E2E_SPEECH ?? '').split(';');
 
@@ -798,7 +801,7 @@ try {
   // 긴 글: 사기 내용이 맨 앞에 있고 뒤에 긴 안내문이 붙어도 놓치지 않음
   const footer = '본 메일은 발신 전용이며 회신되지 않습니다. 개인정보 처리방침과 이용 약관은 누리집에서 확인할 수 있습니다. '.repeat(70);
   const longMail = await pasteLink(`엄마 나 폰 고장나서 친구 폰으로 연락해. 급하게 100만 원만 이 계좌로 보내줘\n${footer}`, 'long');
-  check('긴 글: 앞에 있는 사기 내용도 찾음', longMail.includes('위험도 높음'), longMail.slice(0, 60).replace(/\n/g, ' '));
+  check('긴 글: 앞에 있는 사기 내용도 찾음', longMail.includes(RULES_ONLY ? '주의 필요' : '위험도 높음'), longMail.slice(0, 60).replace(/\n/g, ' '));
 
   // 수법에 맞는 요약과 대처 화면: 글마다 결과를 열고 '이미 피해를 봤다면'을 눌러 새로 열린 화면을 봄
   const helpTabs = async () => (await send('Target.getTargets')).result.targetInfos.filter((t) => t.url.includes('/help.html#'));
@@ -806,7 +809,7 @@ try {
     ['서울중앙지검 수사관입니다. 고객님 명의 계좌가 불법자금에 쓰여 안전계좌로 옮기셔야 합니다', '수사기관', 'money'],
     ['아이폰15 미개봉 30만원 급처해요 택배만 되고 계좌이체만 받아요 카톡 주세요', '중고거래', 'trade'],
     ['[Web발신] 국민건강보험 검진 결과 통보서 확인 nhis-check.xyz', '가짜 안내', 'info'],
-    ['원격 지원 앱을 설치해 주시면 휴대폰에 깔린 악성코드를 저희가 제거해 드리겠습니다', '원격 앱', 'app'],
+    ['휴대폰에 악성코드가 있으니 원격 제어 앱 애니데스크를 설치하고 접속 코드를 알려 주세요', '원격 앱', 'app'],
   ]) {
     const before = new Set((await helpTabs()).map((t) => t.targetId));
     await evaluate(options, `chrome.storage.session.set({ keptCheck: { at: Date.now(), run: true, text: ${JSON.stringify(text)} } })`);
@@ -1473,7 +1476,7 @@ try {
     await sleep(300);
     lateText = await windowText(lateShop);
   }
-  check('거래 검사: 앞 화면의 다른 상품 대신 늦게 뜨는 글을 읽고, AI 모델만 의심한 판매 글은 경고하지 않음', early && lateText.includes('확인이 필요합니다') && lateText.includes('안전결제'), `${early} ${lateText.slice(0, 120)}`);
+  check('거래 검사: 앞 화면의 다른 상품 대신 늦게 뜨는 글을 읽고, AI 모델만 의심한 판매 글은 경고하지 않음', early && lateText.includes('확인이 필요합니다') && (RULES_ONLY || lateText.includes('안전결제')), `${early} ${lateText.slice(0, 120)}`);
 
   check('거래 검사: 답을 기다리는 동안 검사 중 창', tradeBusy);
   // 화면을 새로 부르지 않고 다른 글로 옮기면 앞 글의 결과가 새 글 위에 남지 않음. 검사 도중에 옮겨도 같음
