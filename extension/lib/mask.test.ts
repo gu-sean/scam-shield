@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reportStatus } from './copy';
-import { extractIdentifiers, fitText, hashIdentifiers, MAX_TEXT, maskForServer, maskText } from './mask';
+import { extractIdentifiers, hashIdentifiers, hiddenAddress, MAX_CHECK, MAX_TEXT, maskForServer, maskText, splitText } from './mask';
 
 describe('extractIdentifiers', () => {
   it('번호와 계좌를 종류별로 뽑고, 숫자만 남겨 서버와 같은 해시를 만든다', async () => {
@@ -30,28 +29,6 @@ describe('extractIdentifiers', () => {
   });
 });
 
-describe('fitText', () => {
-  it('짧으면 그대로, 길면 끝부분을 줄 단위로 남긴다', () => {
-    expect(fitText('  안녕  ')).toBe('안녕');
-    const chat = Array.from({ length: 300 }, (_, i) => `[상대] ${i}번째 메시지입니다`).join('\n');
-    const fit = fitText(chat);
-    expect(fit.length).toBeLessThanOrEqual(MAX_TEXT);
-    expect(fit.startsWith('[상대]')).toBe(true);
-    expect(fit.endsWith('299번째 메시지입니다')).toBe(true);
-    // 줄바꿈이 없는 긴 글은 끝 2000자를 그대로 쓴다
-    expect(fitText('가'.repeat(3000))).toHaveLength(MAX_TEXT);
-  });
-});
-
-describe('reportStatus', () => {
-  it('신고 응답을 버튼 문구로 바꾼다', () => {
-    expect(reportStatus({ ok: true, data: true })).toContain('신고했어요');
-    expect(reportStatus({ ok: true, data: false })).toContain('이미');
-    expect(reportStatus({ ok: false, error: '요청이 너무 많습니다' })).toBe('요청이 너무 많습니다');
-    expect(reportStatus(undefined)).toContain('보내지 못했');
-  });
-});
-
 describe('maskForServer', () => {
   it('keeps the newest words when masking pushes the text past the limit', () => {
     const text = `${'가'.repeat(MAX_TEXT - 17)} 계좌 12-34-56 마지막말`;
@@ -72,4 +49,48 @@ describe('maskText and links with @', () => {
     expect(maskText('확인 https://www.naver.com@evil-login.top/x')).toContain('www.naver.com@evil-login.top');
     expect(maskText('문의는 help@naver.com 으로')).toBe('문의는 h***@naver.com 으로');
   });
+});
+
+describe('splitText', () => {
+  it('짧으면 하나, 길면 세 조각까지. 한도 안에서는 빠지는 글자가 없다', () => {
+    expect(splitText('  ')).toEqual([]);
+    expect(splitText(' 안녕 ')).toEqual(['안녕']);
+    for (const n of [2001, 3000, 3899, 3901, 4500, MAX_CHECK]) {
+      const text = Array.from({ length: n }, (_, i) => String.fromCharCode(0xac00 + i)).join('');
+      const parts = splitText(text);
+      expect(parts.length).toBeLessThanOrEqual(3);
+      expect(parts.every((p) => p.length <= MAX_TEXT)).toBe(true);
+      expect(new Set(parts.join('')).size).toBe(n);
+    }
+  });
+  it('아주 길면 처음과 마지막을 남긴다', () => {
+    const text = `처음${'가'.repeat(MAX_CHECK * 2)}마지막`;
+    const parts = splitText(text);
+    expect(parts).toHaveLength(3);
+    expect(parts[0]!.startsWith('처음')).toBe(true);
+    expect(parts[2]!.endsWith('마지막')).toBe(true);
+  });
+  it('이모지를 반으로 가르지 않는다 (반쪽이 섞이면 서버가 읽지 못한다)', () => {
+    for (let pad = 0; pad < 4; pad++) {
+      const parts = splitText(`${'가'.repeat(pad)}${'😀'.repeat(4000)}`);
+      expect(parts.every((p) => p.length > 1900 && p.isWellFormed())).toBe(true);
+      expect(maskForServer(`${'😀'.repeat(1500)}${'가'.repeat(pad)}`).isWellFormed()).toBe(true);
+    }
+  });
+  it('경계에 걸린 번호도 가려진 채로 나뉜다', () => {
+    for (let pad = 1985; pad <= 2000; pad++) {
+      const parts = splitText(maskText(`${'가'.repeat(pad)}010-9876-5432${'나'.repeat(3000)}`));
+      expect(parts.join(' ')).not.toContain('9876');
+    }
+  });
+});
+
+describe('hiddenAddress', () => {
+  it('글자를 바꿔 적은 주소를 알아본다 (서버 hidden_address와 같다)', () => {
+    for (const t of ['달려요 ⓐkko②.com', 'Tⓕ-12.COM', 'play7.ⓒⓞⓜ', '𝐛𝐞𝐭88.com']) expect(hiddenAddress(t), t).toBe(true);
+  });
+  it('줄 번호·기호는 아니다', () => {
+    for (const t of ['①naver.com ②daum.net', '① 가입 ② 로그인 www.gov.kr', 'ⓒ 2026 example.com', '버전 ②.3']) expect(hiddenAddress(t), t).toBe(false);
+  });
+  it('줄 번호가 붙은 주소는 띄어 놓는다', () => expect(maskText('①naver.com')).toBe('1 naver.com'));
 });

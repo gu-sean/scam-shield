@@ -1,11 +1,11 @@
-"""3단계 LLM 판정: 규칙 점수가 애매한 구간(10~69점)이거나, 0점이라도 돈 요청·낯선 링크가 있을 때만 부른다.
+"""LLM 판정: 규칙 점수가 애매한 구간(10~69점)이거나, 0점이라도 돈 요청·낯선 링크가 있을 때만 부름
 
-- 쓸 LLM은 설정으로 고른다. OpenAI 호환 API(`/chat/completions`)를 주는 곳이면 주소·키·모델만 넣어 붙인다
+- 쓸 LLM은 설정으로 고름. OpenAI 호환 API(`/chat/completions`)를 주는 곳이면 주소·키·모델만 넣어 붙임
   (LLM_BASE_URL 등. 두 번째는 LLM2_…). 그다음 Groq, Gemini(자체 API) 순서로 시도하고,
-  모두 안 되면 None(규칙 결과만 사용).
-- 보내는 것은 마스킹한 본문, 걸린 규칙 이름, 비슷한 공개 사례 발췌뿐이다.
-- 본문은 공격자가 쓴 글일 수 있다. 구분자로 감싸고 그 안의 지시는 따르지 말라고 적는다.
-  그래도 속을 수 있으므로, '정상' 판정으로 점수를 깎는 것은 파이프라인이 제한한다.
+  모두 안 되면 None(규칙 결과만 사용)
+- 보내는 것은 마스킹한 본문, 걸린 규칙 이름, 비슷한 공개 사례 발췌뿐임
+- 본문은 공격자가 쓴 글일 수 있음. 구분자로 감싸고 그 안의 지시는 따르지 말라고 적음
+  그래도 속을 수 있으므로, '정상' 판정으로 점수를 깎는 것은 파이프라인이 제한함
 """
 
 from __future__ import annotations
@@ -211,7 +211,7 @@ class Judge(Protocol):
 
 
 class NoJudge:
-    """키가 없을 때. 규칙·사례 결과만 쓴다."""
+    """키가 없을 때. 규칙·사례 결과만 씀"""
 
     def judge(self, masked_text: str, signals: list[str], cases: list[str] | None = None) -> LlmVerdict | None:
         return None
@@ -233,7 +233,7 @@ def build_prompt(
 
 
 def _json_part(raw: str) -> str:
-    """형식 강제를 모르는 모델은 ```json …```으로 감싸거나 앞뒤에 말을 붙인다. 첫 {부터 마지막 }까지만 쓴다."""
+    """형식 강제를 모르는 모델은 ```json …```으로 감싸거나 앞뒤에 말을 붙임. 첫 {부터 마지막 }까지만 씀"""
     if not isinstance(raw, str):
         return raw
     start, end = raw.find("{"), raw.rfind("}")
@@ -241,7 +241,7 @@ def _json_part(raw: str) -> str:
 
 
 def parse_verdict(raw: str, provider: str) -> LlmVerdict | None:
-    """unsure거나 형식이 틀리면 None (점수를 바꾸지 않는다)."""
+    """unsure거나 형식이 틀리면 None (점수를 바꾸지 않음)"""
     try:
         data = json.loads(_json_part(raw))
     except (json.JSONDecodeError, TypeError):
@@ -253,11 +253,11 @@ def parse_verdict(raw: str, provider: str) -> LlmVerdict | None:
 
 
 class OpenAICompatJudge:
-    """OpenAI 호환 `/chat/completions` API (OpenAI, Groq, OpenRouter, Gemini·Claude의 호환 주소, Ollama 등).
+    """OpenAI 호환 `/chat/completions` API (OpenAI, Groq, OpenRouter, Gemini·Claude의 호환 주소, Ollama 등)
 
     응답 형식은 JSON 스키마 강제(json_schema)로 먼저 요청하고, 그 기능이 없어 400을 돌려주는 곳이면
-    JSON 모드(json_object)로 한 번 다시 묻는다. 그래도 형식이 틀리면 parse_verdict가 None(판단 보류)을 준다.
-    키가 비어 있으면(내 컴퓨터의 Ollama 등) 인증 헤더를 보내지 않는다.
+    JSON 모드(json_object)로 한 번 다시 물음. 그래도 형식이 틀리면 parse_verdict가 None(판단 보류)을 줌
+    키가 비어 있으면(내 컴퓨터의 Ollama 등) 인증 헤더를 보내지 않음
     """
 
     def __init__(
@@ -291,7 +291,7 @@ class OpenAICompatJudge:
             }
             resp = self._post(body, schema_mode)
             if resp.status_code == 400:
-                self.schema_supported = False  # 이 서버는 스키마 강제를 모른다. 다음부터는 바로 JSON 모드
+                self.schema_supported = False  # 이 서버는 스키마 강제를 모름. 다음부터는 바로 JSON 모드
                 resp = self._post(body, json_mode)
         else:
             resp = self._post(body, json_mode)
@@ -341,7 +341,7 @@ class GeminiJudge:
 
 
 class ChainJudge:
-    """앞의 판정기가 오류를 내면 다음 것으로 넘어간다. 'unsure'(None)는 오류가 아니므로 넘어가지 않는다."""
+    """앞의 판정기가 오류를 내면 다음 것으로 넘어감. 'unsure'(None)는 오류가 아니므로 넘어가지 않음"""
 
     def __init__(self, judges: list[Judge]) -> None:
         self.judges = judges
@@ -351,14 +351,14 @@ class ChainJudge:
             try:
                 return j.judge(masked_text, signals, cases)
             except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
-                # 키가 들어갈 수 있는 URL·헤더는 남기지 않는다
+                # 키가 들어갈 수 있는 URL·헤더는 남기지 않음
                 log.warning("LLM 판정 실패 (%s): %s", type(j).__name__, type(e).__name__)
         return None
 
 
 @dataclass(frozen=True)
 class LlmEndpoint:
-    """OpenAI 호환 LLM 하나. base_url과 model이 있으면 쓴다 (키는 내 컴퓨터의 모델이면 비워도 된다)."""
+    """OpenAI 호환 LLM 하나. base_url과 model이 있으면 씀 (키는 내 컴퓨터의 모델이면 비워도 됨)"""
 
     base_url: str = ""
     api_key: str = ""
@@ -376,7 +376,7 @@ def build_judge(
     gemini_model: str = "",
     endpoints: list[LlmEndpoint] | None = None,
 ) -> Judge:
-    """설정한 순서대로 묶는다: 직접 고른 LLM(LLM_…, LLM2_…) → Groq → Gemini. 하나도 없으면 NoJudge."""
+    """설정한 순서대로 묶음: 직접 고른 LLM(LLM_…, LLM2_…) → Groq → Gemini. 하나도 없으면 NoJudge."""
     judges: list[Judge] = [OpenAICompatJudge(e.base_url, e.api_key, e.model) for e in endpoints or [] if e.enabled]
     if groq_key:
         judges.append(GroqJudge(groq_key, groq_model))
@@ -386,7 +386,7 @@ def build_judge(
 
 
 def judge_from_settings(settings) -> Judge:
-    """app.config.Settings로 판정기를 만든다 (서버·평가 도구 공용)."""
+    """app.config.Settings로 판정기를 만듦 (서버·평가 도구 공용)"""
     endpoints = [
         LlmEndpoint(settings.llm_base_url, settings.llm_api_key, settings.llm_model),
         LlmEndpoint(settings.llm2_base_url, settings.llm2_api_key, settings.llm2_model),
@@ -397,7 +397,7 @@ def judge_from_settings(settings) -> Judge:
 
 
 def describe(judge: Judge) -> str:
-    """시작 로그용: 어떤 LLM을 어떤 순서로 쓰는지 (키는 남기지 않는다)."""
+    """시작 로그용: 어떤 LLM을 어떤 순서로 쓰는지 (키는 남기지 않음)"""
     if isinstance(judge, ChainJudge):
         return " → ".join(getattr(j, "name", "?") for j in judge.judges)
     return "키 없음"

@@ -1,13 +1,13 @@
-"""평가셋(eval/messages.tsv)으로 텍스트 판정의 미탐·오탐을 잰다.
+"""평가셋(eval/messages.tsv)으로 텍스트 판정의 미탐·오탐을 잼
 
-- "주의" 이상이면 사기로 판정한 것으로 본다.
-- 줄 내용 해시로 dev(80%)/test(20%)를 나눈다. 규칙은 dev의 틀린 예만 보고 고치고, test는 마지막에 확인용으로 본다.
-- 외부 API(Safe Browsing)는 부르지 않는다. --cases 를 주면 로컬 DB와 bge-m3로 유사 사례 검색까지 켠다.
-- --llm 을 주면 .env의 Groq/Gemini 키로 LLM 판정까지 켠다 (무료 한도를 고려해 요청 사이에 간격을 둔다).
+- "주의" 이상이면 사기로 판정한 것으로 봄
+- 줄 내용 해시로 dev(80%)/test(20%)를 나눔. 규칙은 dev의 틀린 예만 보고 고치고, test는 마지막에 확인용으로 봄
+- 외부 API(Safe Browsing)는 부르지 않음. --cases 를 주면 로컬 DB와 bge-m3로 유사 사례 검색까지 켬
+- --llm 을 주면 .env의 LLM 키로 LLM 판정까지 켬 (무료 한도를 고려해 요청 사이에 간격을 둠)
 
     uv run python -m app.jobs.evaluate            # 규칙만
     uv run python -m app.jobs.evaluate --cases    # 규칙 + 유사 사례
-    uv run python -m app.jobs.evaluate --cases --llm   # 실제 서버와 같은 3단계 전체
+    uv run python -m app.jobs.evaluate --cases --llm   # 규칙 + 유사 사례 + LLM
     uv run python -m app.jobs.evaluate --show test
     uv run python -m app.jobs.evaluate --file eval/holdout.tsv --show all   # 조정에 쓰지 않은 최종 확인용
     uv run python -m app.jobs.evaluate --file eval/holdout*.tsv --llm      # 여러 파일을 한 표로 (규칙만과 비교)
@@ -74,7 +74,7 @@ def load(path: Path = EVAL_FILE) -> list[Example]:
         label, sep, text = line.partition("\t")
         if not sep or label not in LABELS or not text.strip():
             raise ValueError(f"{path.name}:{n}: '라벨<TAB>본문' 형식이 아닙니다")
-        # 붙여 넣은 대화(여러 줄)는 한 줄에 '\n' 두 글자로 적는다
+        # 붙여 넣은 대화(여러 줄)는 한 줄에 '\n' 두 글자로 적음
         examples.append(Example(label, text.strip().replace("\\n", "\n")))
     texts = [e.text for e in examples]
     if dupes := [t for t, c in Counter(texts).items() if c > 1]:
@@ -83,7 +83,7 @@ def load(path: Path = EVAL_FILE) -> list[Example]:
 
 
 class _CountingJudge:
-    """실제 판정기를 감싸 호출 여부만 센다. 키가 없으면 감싼 NoJudge가 None을 돌려준다."""
+    """실제 판정기를 감싸 호출 여부만 셈. 키가 없으면 감싼 NoJudge가 None을 돌려줌"""
 
     def __init__(self, inner) -> None:
         self.inner = inner
@@ -180,7 +180,7 @@ def report(outcomes: list[Outcome], show: str | None) -> str:
 
 
 def summary_row(path: Path, outcomes: list[Outcome]) -> str:
-    """여러 파일을 잴 때의 한 줄 요약. LLM을 켜고 끈 두 번의 표를 나란히 보면 LLM이 더한 몫이 보인다."""
+    """여러 파일을 잴 때의 한 줄 요약. LLM을 켜고 끈 두 번의 표를 나란히 보면 LLM이 더한 몫이 보임"""
     m = metrics(outcomes)
     asked = sum(o.asked_llm for o in outcomes)
     used = sum(o.llm_used for o in outcomes)
@@ -210,7 +210,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cases", action="store_true", help="로컬 DB의 유사 사례 검색도 켠다")
     parser.add_argument("--show", choices=["dev", "test", "all"], default="dev", help="틀린 예를 보여줄 범위")
-    parser.add_argument("--llm", action="store_true", help=".env의 LLM 키로 3단계 판정도 켠다")
+    parser.add_argument("--llm", action="store_true", help=".env의 LLM 키로 LLM 판정도 켠다")
     parser.add_argument("--llm-gap", type=float, default=4.5, help="LLM 요청 간격(초), Gemini 무료 분당 15회")
     parser.add_argument(
         "--file",
@@ -221,7 +221,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
     services.safe_browsing = None
-    if args.llm:  # 키부터 본다: DB 연결을 연 뒤에 끝내면 연결 스레드가 남는다
+    if args.llm:  # 키부터 봄: DB 연결을 연 뒤에 끝내면 연결 스레드가 남음
         from app.config import get_settings
         from app.llm import NoJudge, describe, judge_from_settings
 
@@ -231,7 +231,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"LLM: {describe(services.llm_judge)}", flush=True)
     pool = enable_case_search() if args.cases else None
     gap = args.llm_gap if args.llm else 0.0
-    # PowerShell은 eval/holdout*.tsv 같은 별표를 풀어 주지 않으므로 여기서 푼다
+    # PowerShell은 eval/holdout*.tsv 같은 별표를 풀어 주지 않으므로 여기서 처리함
     files: list[Path] = []
     for path in args.file:
         files += sorted(path.parent.glob(path.name)) if any(c in path.name for c in "*?[") else [path]

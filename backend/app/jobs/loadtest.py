@@ -1,7 +1,7 @@
-"""간단한 부하 테스트: 동시 사용자 N명이 텍스트·URL 검사를 섞어 보내고 응답 시간 분포를 낸다.
+"""간단한 부하 테스트: 동시 사용자 N명이 텍스트·URL 검사를 섞어 보내고 응답 시간 분포를 냄
 
-동시 100명에서의 응답 시간을 k6 없이 잰다. 한 컴퓨터(IP 하나)에서 보내므로
-서버를 띄울 때 IP 한도를 풀어야 한다. LLM 키는 비워 무료 한도를 쓰지 않는다 (규칙·DB 경로만 잰다).
+동시 100명에서의 응답 시간을 k6 없이 측정. 한 컴퓨터(IP 하나)에서 보내므로
+서버를 띄울 때 IP 한도를 풀어야 함. LLM 키는 비워 무료 한도를 쓰지 않음 (규칙·DB 경로만 잼)
 
     # 서버 (다른 창)
     $env:RATE_LIMIT_IP_PER_MINUTE=100000; $env:RATE_LIMIT_IP_PER_DAY=1000000
@@ -52,7 +52,7 @@ async def user(
             await asyncio.sleep(random.uniform(0, 2 * think))  # 사람이 다음 검사까지 쉬는 시간
         if random.random() < text_ratio:
             text = random.choice(TEXTS)
-            if unique:  # 같은 문장은 캐시가 답하므로, 임베딩·검색까지 재려면 매번 다르게 만든다
+            if unique:  # 같은 문장은 캐시가 답하므로, 임베딩·검색까지 재려면 매번 다르게 만듦
                 text += " " + " ".join(random.choices(WORDS, k=3))
             path, body = "/v1/check/text", {"text": text}
         else:

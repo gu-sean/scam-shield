@@ -1,9 +1,9 @@
-/** 사칭 대상 브랜드. 서버 /v1/brands 응답을 하루 한 번 받아 쓰고, 실패하면 이 기본값을 쓴다. */
+/** 사칭 대상 브랜드. 서버 /v1/brands 응답을 하루 한 번 받아 쓰고, 실패하면 이 기본값을 씀. */
 export interface Brand {
   name: string;
   keywords: string[];
   official_domains: string[];
-  /** false면 철자 변형을 보지 않는다 ('icloud' → 'cloud'처럼 흔한 낱말이 되는 키워드). 없으면 true */
+  /** false면 철자 변형을 보지 않음 ('icloud' → 'cloud'처럼 흔한 낱말이 되는 키워드). 없으면 true */
   fuzzy?: boolean;
 }
 
@@ -11,7 +11,15 @@ export const DEFAULT_BRANDS: Brand[] = [
   {
     name: '네이버',
     keywords: ['naver'],
-    official_domains: ['naver.com', 'naver.me', 'navercorp.com', 'navercloudcorp.com'],
+    official_domains: [
+      'naver.com',
+      'naver.me',
+      'navercorp.com',
+      'navercloudcorp.com',
+      'naverlabs.com',
+      'naverfincorp.com',
+      'naverz-corp.com',
+    ],
   },
   {
     name: '카카오',
@@ -28,6 +36,13 @@ export const DEFAULT_BRANDS: Brand[] = [
       'kakaoent.com',
       'kakaostyle.com',
       'kakaopaysec.com',
+      'kakaopage.com',
+      'kakaotalk.com',
+      'kakaotalk.co.kr',
+      'kakaoimpact.org',
+      'kakaohealthcare.com',
+      'kakaoinvestment.com',
+      'kakaofriends-business.com',
     ],
   },
   { name: '당근', keywords: ['daangn', 'karrot'], official_domains: ['daangn.com', 'karrotmarket.com'] },
@@ -36,22 +51,56 @@ export const DEFAULT_BRANDS: Brand[] = [
   {
     name: '토스',
     keywords: ['toss'],
-    official_domains: ['toss.im', 'tossbank.com', 'tosspayments.com', 'tossinvest.com'],
+    official_domains: [
+      'toss.im',
+      'tossbank.com',
+      'tosspayments.com',
+      'tossinvest.com',
+      'tossplace.com',
+      'toss.tech',
+    ],
   },
-  { name: '쿠팡', keywords: ['coupang'], official_domains: ['coupang.com', 'coupangeats.com', 'coupangplay.com'] },
+  {
+    name: '쿠팡',
+    keywords: ['coupang'],
+    official_domains: [
+      'coupang.com',
+      'coupangeats.com',
+      'coupangplay.com',
+      'aboutcoupang.com',
+      'coupang.jobs',
+    ],
+  },
   { name: 'KB국민은행', keywords: ['kbstar'], official_domains: ['kbstar.com'] },
   {
     name: '신한',
     keywords: ['shinhan'],
-    official_domains: ['shinhan.com', 'shinhancard.com', 'shinhansec.com', 'shinhanlife.co.kr'],
+    official_domains: [
+      'shinhan.com',
+      'shinhancard.com',
+      'shinhansec.com',
+      'shinhanlife.co.kr',
+      'shinhangroup.com',
+      'shinhaninvest.com',
+      'shinhanfund.com',
+      'shinhanfundpartners.com',
+      'shinhansavings.com',
+      'shinhanpension.co.kr',
+      'shinhanci.co.kr',
+      'shinhands.co.kr',
+      'shinhanez.co.kr',
+      'shinhanrem.com',
+      'shinhantrust.kr',
+      'shinhanvc.com',
+      'shinhanfoundation.or.kr',
+    ],
   },
   { name: '우리은행', keywords: ['wooribank'], official_domains: ['wooribank.com'] },
   { name: 'CJ대한통운', keywords: ['cjlogis'], official_domains: ['cjlogistics.com'] },
-  { name: '우체국', keywords: ['epost'], official_domains: ['epost.go.kr', 'epostbank.go.kr'] },
+  { name: '우체국', keywords: ['epost'], official_domains: ['epost.go.kr', 'epostbank.go.kr', 'epost.kr'] },
   // 서버 backend/app/detection/brands.py와 같게 유지
   { name: '하나은행', keywords: ['hanabank'], official_domains: ['hanabank.com'] },
-  // nhbank.com 첫 화면 og:title "NH농협은행"으로 확인함
-  { name: 'NH농협', keywords: ['nonghyup', 'nhbank'], official_domains: ['nonghyup.com', 'nhbank.com'] },
+  { name: 'NH농협', keywords: ['nonghyup', 'nhbank'], official_domains: ['nonghyup.com', 'nhbank.com', 'nonghyupmall.com'] },
   { name: 'KB국민카드', keywords: ['kbcard'], official_domains: ['kbcard.com'] },
   { name: '삼성카드', keywords: ['samsungcard'], official_domains: ['samsungcard.com'] },
   { name: '롯데글로벌로지스', keywords: ['lotteglogis'], official_domains: ['lotteglogis.com'] },
@@ -60,7 +109,8 @@ export const DEFAULT_BRANDS: Brand[] = [
   { name: '국세청 홈택스', keywords: ['hometax'], official_domains: ['hometax.go.kr'] },
   { name: '정부24', keywords: ['gov24'], official_domains: ['gov.kr'] },
   { name: 'BC카드', keywords: ['bccard'], official_domains: ['bccard.com'] },
-  { name: '넷플릭스', keywords: ['netflix'], official_domains: ['netflix.com'] },
+  { name: 'IBK기업은행', keywords: ['ibkbank'], official_domains: ['ibk.co.kr'], fuzzy: false },
+  { name: '넷플릭스', keywords: ['netflix'], official_domains: ['netflix.com', 'netflixtechblog.com'] },
   { name: '애플', keywords: ['appleid', 'icloud'], official_domains: ['apple.com', 'icloud.com'], fuzzy: false },
   { name: '현대카드', keywords: ['hyundaicard'], official_domains: ['hyundaicard.com'] },
   { name: '롯데카드', keywords: ['lottecard'], official_domains: ['lottecard.co.kr'], fuzzy: false },
@@ -69,4 +119,10 @@ export const DEFAULT_BRANDS: Brand[] = [
   { name: 'LG U+', keywords: ['lguplus'], official_domains: ['lguplus.com'] },
   { name: 'SK텔레콤', keywords: ['sktelecom', 'tworld'], official_domains: ['sktelecom.com', 'tworld.co.kr'], fuzzy: false },
   { name: 'DHL', keywords: [], official_domains: ['dhl.com'], fuzzy: false },
+  { name: '업비트', keywords: ['upbit'], official_domains: ['upbit.com'] },
+  { name: '빗썸', keywords: ['bithumb'], official_domains: ['bithumb.com'] },
+  { name: '코인원', keywords: ['coinone'], official_domains: ['coinone.co.kr'] },
+  { name: '인스타그램', keywords: ['instagram'], official_domains: ['instagram.com', 'cdninstagram.com'], fuzzy: false },
+  { name: '무신사', keywords: ['musinsa'], official_domains: ['musinsa.com'] },
+  { name: '멜론티켓', keywords: ['melonticket'], official_domains: ['melon.com'] },
 ];

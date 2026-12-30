@@ -1,10 +1,10 @@
-"""파일 검사. 파일 본문과 이름은 받지 않는다: 확장이 브라우저 안에서 본 특징(코드)과 SHA-256만 받는다."""
+"""파일 검사. 파일 본문과 이름은 받지 않음: 확장이 브라우저 안에서 본 특징(코드)과 SHA-256만 받음"""
 
 from app import services
 from app.detection.scoring import risk_level, score
 from app.schemas import CheckFileRequest, CheckFileResponse, Reason
 
-# 확장이 보내는 신호 (extension/lib/file.ts). 여기 없는 코드는 무시한다
+# 확장이 보내는 신호 (extension/lib/file.ts). 여기 없는 코드는 무시함
 FILE_SIGNALS = {
     "DISGUISED_NAME": "문서나 사진처럼 보이게 이름을 꾸민 실행 파일입니다",
     "HIDDEN_NAME": "글자 방향을 뒤집는 문자로 진짜 확장자를 숨겼습니다",
@@ -22,16 +22,23 @@ FILE_SIGNALS = {
     "ARCHIVE_APK": "압축 파일 안에 앱 설치 파일이 들어 있습니다",
     "ARCHIVE_RUNNABLE": "압축 파일 안에 실행되는 파일이 들어 있습니다",
     "ENCRYPTED_ARCHIVE": "암호를 걸어 백신이 안을 볼 수 없게 한 압축 파일입니다",
+    "ARCHIVE_UNSEEN": "이 압축 파일은 안에 무엇이 있는지 확인하지 못했습니다",
     "OFFICE_MACRO": "열 때 명령을 실행할 수 있는 매크로가 들어 있는 문서입니다",
+    "OFFICE_REMOTE": "열 때 인터넷에서 다른 문서를 몰래 불러오는 문서입니다",
+    "PDF_ACTION": "열 때 명령을 실행할 수 있는 PDF입니다",
+    "HTML_LOGIN": "비밀번호 입력칸이 있는 웹 문서입니다. 파일로 온 로그인 화면은 가짜일 때가 많습니다",
+    "HTML_HIDDEN": "열기 전에는 볼 수 없게 내용을 숨긴 웹 문서입니다",
 }
 
-# 악성코드가 될 수 있는 형식만 외부(MalwareBazaar)에 해시를 묻는다. 사진 같은 개인 파일의 해시는 내보내지 않는다
+# 악성코드가 될 수 있는 형식만 외부(MalwareBazaar)에 해시를 물음. 사진 같은 개인 파일의 해시는 내보내지 않음
 LOOKUP_KINDS = {"apk", "exe", "script", "archive", "office", "pdf"}
 
 MALWARE_SUMMARY = "이미 알려진 악성 파일입니다. 열거나 설치하지 마세요"
 APK_SUMMARY = "앱 마켓을 거치지 않은 설치 파일입니다. 문자·메신저로 받았다면 설치하지 마세요"
 RISKY_SUMMARY = "위험한 파일에서 자주 보이는 특징이 있습니다. 보낸 사람에게 확인하기 전에는 열지 마세요"
 WEAK_SUMMARY = "악성이라고 볼 근거는 부족하지만, 열면 실행될 수 있는 파일입니다. 누가 왜 보냈는지 먼저 확인하세요"
+UNSEEN_SUMMARY = "압축 파일 안을 볼 수 없어 확인하지 못했습니다. 누가 왜 보냈는지 먼저 확인하세요"
+WEB_SUMMARY = "가짜 로그인 화면으로 비밀번호를 빼내는 파일과 비슷합니다. 비밀번호를 입력하지 마세요"
 CLEAN_SUMMARY = "위험한 특징을 찾지 못했습니다. 새 악성 파일은 놓칠 수 있으니, 모르는 사람이 보냈다면 열지 마세요"
 
 APK_ACTIONS = [
@@ -42,6 +49,10 @@ APK_ACTIONS = [
 RUN_ACTIONS = [
     "열지 말고 지우세요. 보낸 사람에게 전화로 직접 보낸 것이 맞는지 확인하세요",
     "이미 열었다면 인터넷을 끊고 백신으로 검사한 뒤, 다른 기기에서 주요 비밀번호를 바꾸세요",
+]
+WEB_ACTIONS = [
+    "비밀번호를 입력하지 말고 파일을 지우세요. 로그인은 주소창에 공식 주소를 직접 쳐서 하세요",
+    "이미 입력했다면 다른 기기에서 그 비밀번호를 바꾸고, 같은 비밀번호를 쓰는 곳도 모두 바꾸세요",
 ]
 LOW_ACTIONS = ["모르는 사람이 보냈거나 갑자기 온 파일이면, 열기 전에 보낸 사람에게 직접 확인하세요"]
 
@@ -71,14 +82,24 @@ def check_file(req: CheckFileRequest) -> CheckFileResponse:
     if malicious:
         summary = MALWARE_SUMMARY
     elif risk == "low":
-        summary = WEAK_SUMMARY if reasons else CLEAN_SUMMARY
+        summary = UNSEEN_SUMMARY if sent == {"ARCHIVE_UNSEEN"} else WEAK_SUMMARY if reasons else CLEAN_SUMMARY
+    elif "HTML_LOGIN" in sent:
+        summary = WEB_SUMMARY
     else:
         summary = APK_SUMMARY if is_app else RISKY_SUMMARY
-    actions = LOW_ACTIONS if risk == "low" else APK_ACTIONS if is_app else RUN_ACTIONS
+    actions = (
+        LOW_ACTIONS
+        if risk == "low"
+        else APK_ACTIONS
+        if is_app
+        else WEB_ACTIONS
+        if "HTML_LOGIN" in sent and not malicious
+        else RUN_ACTIONS
+    )
     result = CheckFileResponse(
         risk=risk, score=value, summary=summary, reasons=reasons, actions=actions, hash_checked=checked
     )
-    # 조회에 실패한 결과는 두지 않는다: 다시 누르면 다시 묻게
+    # 조회에 실패한 결과는 두지 않음: 다시 누르면 다시 묻게
     if req.sha256 and (checked or req.kind not in LOOKUP_KINDS):
         services.cache.set(key, result)
     return result

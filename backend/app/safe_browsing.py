@@ -1,12 +1,12 @@
-"""Google Safe Browsing Lookup API (v4 threatMatches:find).
+"""Google Safe Browsing Lookup API (v4 threatMatches:find)
 
 이용 조건 (https://developers.google.com/safe-browsing/v4/usage-limits)
-- 비상업용만 무료. 수익화하면 Web Risk로 바꿔야 한다.
-- 경고는 '의심', '가능성' 같은 표현을 써야 하고, "Advisory provided by Google" 출처와 링크를 붙인다.
-- 경고는 응답의 cacheDuration이 지나기 전까지만 보여줄 수 있다 → 결과 캐시 수명을 그보다 짧게 둔다.
+- 비상업용만 무료. 수익화하면 Web Risk로 바꿔야 함
+- 경고는 '의심', '가능성' 같은 표현을 써야 하고, "Advisory provided by Google" 출처와 링크를 붙임
+- 경고는 응답의 cacheDuration이 지나기 전까지만 보여줄 수 있음 → 결과 캐시 수명을 그보다 짧게 둠
 
-개인정보: Lookup API는 URL 전체를 Google로 보낸다. 그래서 로컬 규칙이나 블랙리스트 prefix에
-걸린 URL만 조회하고, 사용자가 방문한 모든 URL을 보내지 않는다.
+개인정보: Lookup API는 URL 전체를 Google로 보냄. 그래서 로컬 규칙이나 블랙리스트 prefix에
+걸린 URL만 조회하고, 사용자가 방문한 모든 URL을 보내지 않음
 """
 
 import logging
@@ -71,7 +71,7 @@ class SafeBrowsingClient:
         self.client_version = client_version
 
     def lookup(self, urls: list[str]) -> dict[str, SafeBrowsingMatch]:
-        """일치한 URL만 담아 돌려준다. API 오류가 나면 빈 결과로 넘어간다 (다른 신호로 계속 판정)."""
+        """일치한 URL만 담아 돌려줌. API 오류가 나면 빈 결과로 넘어감 (다른 신호로 계속 판정)"""
         urls = list(dict.fromkeys(urls))[:MAX_URLS_PER_REQUEST]
         if not urls:
             return {}
@@ -89,7 +89,9 @@ class SafeBrowsingClient:
             res.raise_for_status()
             data = res.json()
         except (httpx.HTTPError, ValueError) as exc:
-            log.warning("Safe Browsing 조회 실패: %s", exc)
+            # httpx 오류 문구에는 주소가 통째로 들어 있고, 그 안에 API 키(?key=…)가 있음. 문구를 남기지 않음
+            status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else ""
+            log.warning("Safe Browsing 조회 실패: %s %s", type(exc).__name__, status)
             return {}
 
         found: dict[str, SafeBrowsingMatch] = {}

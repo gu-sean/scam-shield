@@ -1,17 +1,22 @@
-# HTTPS 인증서(Let's Encrypt)를 자동으로 받아 API로 넘긴다.
+# HTTPS 인증서(Let's Encrypt)를 자동으로 받아 API로 넘김
 {$API_DOMAIN} {
 	encode gzip
-	# 요청 본문 상한: 텍스트 검사는 2,000자라 64KB면 충분하다
+	# 요청 본문 상한: 텍스트 검사는 2,000자라 64KB면 충분함
 	request_body {
 		max_size 64KB
 	}
-	# 보안 헤더: HTTPS만 쓰게 하고(1년), 내용 형식 추측을 막고, 서버 프로그램 이름을 숨긴다
+	# 보안 헤더: HTTPS만 쓰게 하고(1년), 내용 형식 추측을 막고, 서버 프로그램 이름을 숨김
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 		-Server
 	}
-	# Caddy는 클라이언트가 보낸 X-Forwarded-For를 버리고 실제 접속 IP로 채워 넘긴다 (trusted_proxies를 두지 않음)
-	reverse_proxy api:8000
+	# Caddy는 클라이언트가 보낸 X-Forwarded-For를 버리고 실제 접속 IP로 채워 넘김 (trusted_proxies를 두지 않음)
+	# 새 코드를 올려 API가 다시 뜨는 동안 502를 돌려주지 않고 기다렸다가 넘김
+	# 연결 자체가 안 된 요청만 다시 보내므로 같은 검사를 두 번 하지 않음
+	reverse_proxy api:8000 {
+		lb_try_duration 25s
+		lb_try_interval 250ms
+	}
 }

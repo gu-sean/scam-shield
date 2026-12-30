@@ -1,0 +1,519 @@
+/*
+ * 모든 화면이 함께 쓰는 부품: 버튼, 스위치, 판정 카드, 알림
+ * - 크기는 모두 em: 큰 글씨 설정은 바탕 글자 크기만 키움
+ * - 위험도 색은 --tone 하나로 바꿈
+ */
+.ss {
+  font-family: var(--ss-font);
+  color: var(--ss-text);
+  color-scheme: light dark;
+  /* 한글이 낱말 가운데서 끊기지 않게 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.ss *,
+.ss *::before,
+.ss *::after {
+  box-sizing: border-box;
+}
+
+/* :where: 화면별 여백이 이 초기화를 이기게 */
+:where(.ss) :where(h1, h2, h3, p, ul, ol) {
+  margin: 0;
+}
+
+.ss :focus-visible {
+  outline: 3px solid var(--ss-focus);
+  outline-offset: 2px;
+}
+
+.ss a {
+  color: var(--ss-brand);
+  text-underline-offset: 2px;
+}
+
+.ss .icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.ss .note {
+  font-size: 0.86em;
+  color: var(--ss-text-muted);
+}
+
+/* 버튼 */
+.ss .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  min-height: 2.6em;
+  padding: 0.45em 1.1em;
+  border: 1px solid var(--ss-control);
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-surface);
+  color: var(--ss-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ss .btn:hover:not(:disabled) {
+  background: var(--ss-bg-subtle);
+  border-color: var(--ss-text-muted);
+}
+
+.ss .btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ss .btn.primary {
+  border-color: var(--ss-brand);
+  background: var(--ss-brand);
+  color: var(--ss-on-brand);
+}
+
+.ss .btn.primary:hover:not(:disabled) {
+  border-color: var(--ss-brand-hover);
+  background: var(--ss-brand-hover);
+}
+
+.ss .btn:disabled,
+.ss .btn[aria-disabled='true'] {
+  border-color: var(--ss-border);
+  background: var(--ss-border);
+  color: var(--ss-text-muted);
+  cursor: default;
+}
+
+.ss .btn.small {
+  min-height: 2.3em;
+  padding: 0.3em 0.85em;
+  font-size: 0.9em;
+}
+
+.ss .btn.wide {
+  width: 100%;
+}
+
+.ss .textlink {
+  flex: none;
+  min-height: 2.3em;
+  padding: 0.15em 0;
+  border: 0;
+  background: none;
+  color: var(--ss-text-muted);
+  font: inherit;
+  font-size: 0.9em;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ss .textlink.brand {
+  color: var(--ss-brand);
+}
+
+.ss .textlink:hover:not(:disabled) {
+  color: var(--ss-text);
+}
+
+.ss .textlink:disabled {
+  text-decoration: none;
+  cursor: default;
+}
+
+/* 스위치: 진짜 체크박스에 모양만 입힘 */
+.ss .switch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1em;
+  padding: 0.7em 0;
+  cursor: pointer;
+}
+
+.ss .switch small,
+.ss .setting-row small {
+  display: block;
+  font-size: 0.86em;
+  color: var(--ss-text-muted);
+}
+
+.ss .switch input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 2.7em;
+  height: 1.6em;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--ss-control);
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.ss .switch input::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0.2em;
+  width: 1.1em;
+  height: 1.1em;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: #fff;
+  transform: translateY(-50%);
+  transition: transform 0.15s;
+}
+
+.ss .switch input:checked {
+  background: var(--ss-brand);
+}
+
+.ss .switch input:checked::after {
+  transform: translate(1.1em, -50%);
+}
+
+/* 판정 카드 */
+.ss .tone {
+  --tone: var(--ss-low);
+  --tone-fill: var(--ss-low-fill);
+  --tone-on: var(--ss-low-on);
+  --tone-bg: var(--ss-low-bg);
+  --tone-line: var(--ss-low-line);
+}
+
+.ss .tone.caution {
+  --tone: var(--ss-caution);
+  --tone-fill: var(--ss-caution-fill);
+  --tone-on: var(--ss-caution-on);
+  --tone-bg: var(--ss-caution-bg);
+  --tone-line: var(--ss-caution-line);
+}
+
+.ss .tone.high {
+  --tone: var(--ss-high);
+  --tone-fill: var(--ss-high-fill);
+  --tone-on: var(--ss-high-on);
+  --tone-bg: var(--ss-high-bg);
+  --tone-line: var(--ss-high-line);
+}
+
+.ss .tone.none {
+  --tone: var(--ss-text);
+  --tone-bg: var(--ss-bg-subtle);
+  --tone-line: var(--ss-control);
+  --tone-fill: var(--ss-bg-subtle);
+  --tone-on: var(--ss-text);
+}
+
+.ss .result {
+  overflow: hidden;
+  border: 1px solid var(--tone-line);
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface);
+}
+
+/* 판정 머리: 읽기 전에 색만으로도 위험 정도가 보이게 바탕을 칠함 */
+.ss .head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  padding: 0.9em 1.1em 1em;
+  background: var(--tone-fill);
+  color: var(--tone-on);
+}
+
+.ss .head :focus-visible {
+  outline-color: currentColor;
+}
+
+.ss .body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85em;
+  padding: 1em 1.1em 1.1em;
+}
+
+.ss .result:focus {
+  outline: none;
+}
+
+.ss .card-title {
+  font-size: 0.86em;
+  font-weight: 600;
+}
+
+.ss .verdict {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  flex-wrap: wrap;
+}
+
+/* 아이콘과 한 줄에 두고, 좁으면 점수가 아랫줄로 감 */
+.ss .verdict h2 {
+  flex: 1 1 6em;
+  min-width: 0;
+}
+
+.ss .verdict .icon {
+  font-size: 1.7em;
+}
+
+.ss .verdict h2 {
+  font-size: 1.35em;
+  line-height: 1.3;
+}
+
+/* 점수만 쓰면 높을수록 좋은 것처럼 읽혀 '위험 점수'라고 밝힘 */
+.ss .score {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.86em;
+}
+
+.ss .score b {
+  font-size: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ss .meter {
+  height: 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ss .meter span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+
+.ss .summary {
+  font-size: 1.07em;
+  font-weight: 700;
+}
+
+.ss .result h3 {
+  margin-bottom: 0.35em;
+  font-size: 0.93em;
+}
+
+.ss .flag {
+  padding: 0.5em 0.8em;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-high-bg);
+  color: var(--ss-high);
+  font-weight: 600;
+}
+
+/* 할 일: 판정 다음으로 중요해 색 바탕으로 띄움 */
+.ss .todo {
+  padding: 0.7em 0.9em 0.8em;
+  border-radius: var(--ss-radius-sm);
+  background: var(--tone-bg);
+}
+
+.ss .low .todo {
+  background: var(--ss-bg-subtle);
+}
+
+.ss .todo li::marker {
+  color: var(--tone);
+  font-weight: 700;
+}
+
+.ss .todo :is(ol, ul),
+.ss .points {
+  padding-left: 1.3em;
+}
+
+/* 할 일이 하나면 번호 없음 */
+.ss .todo li:only-child {
+  margin-left: -1.3em;
+  list-style: none;
+}
+
+.ss .todo li + li,
+.ss .points li + li {
+  margin-top: 0.25em;
+}
+
+.ss .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em;
+  padding: 0;
+  list-style: none;
+}
+
+.ss .chips li {
+  padding: 0.15em 0.7em;
+  border: 1px solid var(--ss-border);
+  border-radius: 999px;
+  background: var(--ss-bg-subtle);
+  font-size: 0.86em;
+}
+
+.ss .cases {
+  padding: 0;
+  list-style: none;
+}
+
+.ss .cases li {
+  padding: 0.6em 0.8em;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-bg-subtle);
+}
+
+.ss .cases li + li {
+  margin-top: 0.4em;
+}
+
+.ss .cases a {
+  font-weight: 600;
+}
+
+.ss .excerpt {
+  margin-top: 0.15em;
+  font-size: 0.9em;
+}
+
+/* 검사한 주소와 공식 주소 */
+.ss .hosts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-bg-subtle);
+}
+.ss .hosts dt {
+  color: var(--ss-text-muted);
+}
+.ss .hosts dd {
+  margin: 0;
+  font-family: ui-monospace, Consolas, monospace;
+  word-break: normal;
+}
+.ss .hosts .now {
+  color: var(--tone);
+  font-weight: 700;
+}
+.ss .hosts .tip {
+  grid-column: 1 / -1;
+  color: var(--ss-text-muted);
+  font-family: inherit;
+  font-size: 0.86em;
+  word-break: keep-all;
+}
+.ss .foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45em;
+  padding-top: 0.8em;
+  border-top: 1px solid var(--ss-border);
+}
+
+.ss .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1em 1.2em;
+}
+
+/* 알림 */
+.ss .alert {
+  padding: 0.7em 0.9em;
+  border-radius: var(--ss-radius-sm);
+  font-weight: 600;
+}
+
+/* 오류는 판정이 아님: 위험도 색을 쓰지 않음 */
+.ss .alert.error {
+  display: flex;
+  gap: 0.55em;
+  border: 1px solid var(--ss-control);
+  background: var(--ss-bg-subtle);
+  white-space: pre-line;
+}
+
+.ss .alert.error .icon {
+  margin-top: 0.12em;
+  color: var(--ss-text-muted);
+  font-size: 1.25em;
+}
+
+.ss .alert.notice {
+  background: var(--ss-caution-bg);
+  color: var(--ss-caution);
+}
+
+.ss .alert.ok {
+  background: var(--ss-low-bg);
+  color: var(--ss-low);
+}
+
+.ss .spinner {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ss-spin 0.7s linear infinite;
+}
+
+@keyframes ss-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss * {
+    transition: none !important;
+  }
+
+  .ss .spinner {
+    animation-duration: 2s;
+  }
+}
+
+/* 고대비 화면: 배경색이 사라져도 스위치와 막대가 보이게 */
+@media (forced-colors: active) {
+  .ss .btn[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    color: Highlight;
+  }
+
+  .ss :is(.alert, .todo, .flag, .hosts) {
+    border: 1px solid CanvasText;
+  }
+
+  .ss .switch input {
+    border-color: ButtonText;
+  }
+
+  .ss .switch input::after,
+  .ss .meter span {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .ss .switch input:checked {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

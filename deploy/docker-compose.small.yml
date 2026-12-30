@@ -1,9 +1,9 @@
 # 메모리 1GB 서버(Oracle 무료 AMD VM.Standard.E2.1.Micro 등)용 덧씌우기. deploy/.env 에 SMALL_VM=1 을 쓰면
-# deploy/jobs.sh 가 운영 compose 위에 이 파일을 얹는다. 사례 검색(bge-m3, 약 1.5GB)을 끄고 컨테이너마다 메모리 상한을 둔다.
-# VM에는 스왑 2GB를 꼭 만든다 (docs/deploy.md, 주기 작업이 잠깐 컨테이너를 하나 더 띄움).
+# deploy/jobs.sh 가 운영 compose 위에 이 파일을 얹음. 사례 검색(bge-m3, 약 1.5GB)을 끄고 컨테이너마다 메모리 상한을 둠
+# VM에는 스왑 2GB를 꼭 만듦 (docs/deploy.md, 주기 작업이 잠깐 컨테이너를 하나 더 띄움).
 services:
   db:
-    # 기본값(shared_buffers 128MB, 연결 100개)은 1GB에 크다. 위험 URL 약 12만 건이면 이 정도로 충분하다
+    # 기본값(shared_buffers 128MB, 연결 100개)은 1GB에 큼. 위험 URL 약 12만 건이면 이 정도로 충분함
     command: >
       postgres -c shared_buffers=64MB -c max_connections=30 -c work_mem=2MB
       -c maintenance_work_mem=32MB -c effective_cache_size=192MB

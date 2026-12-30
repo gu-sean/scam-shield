@@ -1,7 +1,7 @@
-"""규칙 표의 이름이 서로 맞는지 본다.
+"""규칙 표의 이름이 서로 맞는지 봄
 
-조합(SCRIPT_PAIRS)이나 돈 요구 목록이 없는 이름을 가리키면 오류 없이 영영 걸리지 않는다.
-이름이 어긋나면 여기서 실패한다.
+조합(SCRIPT_PAIRS)이나 돈 요구 목록이 없는 이름을 가리키면 오류 없이 영영 걸리지 않음
+이름이 어긋나면 여기서 실패함
 """
 
 import time
@@ -67,7 +67,7 @@ def test_domain_signal_codes_have_user_labels():
         "💰" * 1000,
         "돈 " * 1000,
         ("엄마 폰 고장 났어 계좌로 보내줘 " * 200)[:2000],
-        # 42~45번 묶음에서 넓힌 규칙·LLM 관문의 낱말 (QR, 입금 증빙, 판매자 링크, 계정 비번, 회비 계좌)
+        # 넓힌 규칙·LLM 관문의 낱말 (QR, 입금 증빙, 판매자 링크, 계정 비번, 회비 계좌)
         ("qr " * 700)[:2000],
         ("완료 화면 먼저 " * 300)[:2000],
         ("판매자 링크 " * 400)[:2000],
@@ -77,7 +77,7 @@ def test_domain_signal_codes_have_user_labels():
     ],
 )
 def test_rules_stay_fast_on_long_adversarial_text(text):
-    # 서버는 2,000자까지만 받는다. 정규식이 거꾸로 되짚기(backtracking)로 폭주하면 이 시간이 크게 는다(지금 10ms 안팎)
+    # 서버는 2,000자까지만 받음. 정규식이 거꾸로 되짚기(backtracking)로 폭주하면 이 시간이 크게 는다(지금 10ms 안팎)
 
     from app.detection.text_rules import analyze_text, extract_urls, money_request, sensitive_request
 
@@ -92,7 +92,7 @@ def test_rules_stay_fast_on_long_adversarial_text(text):
 @pytest.mark.parametrize(
     ("code", "text"),
     [
-        # 평가 파일에서 한 번도 걸리지 않던 규칙: 예문으로라도 살아 있는지 본다
+        # 평가 파일에서 한 번도 걸리지 않던 규칙: 예문으로라도 살아 있는지 봄
         ("PHOTO_LURE", "이 사진에 아는 사람 있어? 확인해 봐"),
         ("ADVANCE_FEE", "달러가 든 상자를 보낼 테니 보관만 해 주세요"),
         ("CUSTOMS_FEE", "선물이 세관에 걸렸는데 관세 때문에 200만원을 입금해야 해"),
@@ -122,21 +122,50 @@ def test_reward_bait_with_consult_ask_is_a_script_combo():
 
 
 def test_every_rule_fires_on_eval_or_has_an_example():
-    """새 규칙은 평가 파일의 어떤 메시지에 걸리거나, 위 예문 목록에 있어야 한다.
-    아무도 부르지 않는 규칙은 깨져도 모른다."""
+    """새 규칙은 평가 파일의 어떤 메시지에 걸리거나, 위 예문 목록에 있어야 함
+    아무도 부르지 않는 규칙은 깨져도 모름"""
     from pathlib import Path
 
+    from app.detection.masking import mask_text
+
     fired: set[str] = set()
-    for path in (Path(__file__).parents[1] / "eval").glob("*.tsv"):
+    root = Path(__file__).parents[1]
+    for path in (*(root / "eval").glob("*.tsv"), root / "ml" / "fresh_test4.tsv"):
         for line in path.read_text(encoding="utf-8").splitlines():
             if "\t" in line and not line.startswith("#"):
-                fired |= {s.code for s in tr.analyze_text(tr.rule_view(line.split("\t", 1)[1]))}
-    with_example = {"PHOTO_LURE", "ADVANCE_FEE", "CUSTOMS_FEE", "ORDER_PAID_CALL"}
+                text = mask_text(line.split("\t", 1)[1].replace("\\n", "\n"))  # 서버처럼 번호를 가린 뒤 봄
+                fired |= {s.code for s in tr.analyze_text(tr.rule_view(text))}
+    with_example = {
+        "PHOTO_LURE",
+        "ADVANCE_FEE",
+        "CUSTOMS_FEE",
+        "ORDER_PAID_CALL",
+        "PRE_IPO_SALE",
+        "COIN_COMPENSATION",
+        "STOCK_TIP_ROOM",
+        "FRIEND_CODE_ASK",
+        "GOODS_BEFORE_PAY",
+        "TICKET_ON_THE_DAY",
+        "RELIEF_LOAN_AD",
+        "SECRET_THREAT",
+        "GAMBLING_HANGUL_HOST",
+        "REVIEW_THREAT",
+        "ENGLISH_ACCOUNT_LINK",
+        "GAMBLING_SLANG",
+        "HANGUL_HOST_AD",
+        "EXCHANGE_SECURITY_LINK",
+        "ADULT_AD",
+    }
+    with_example |= {  # tests/test_spam_ads.py
+        "FOREIGN_MALL_APPROVAL", "NOTICE_VIEW_LINK", "PARCEL_ADDRESS_LURE", "LOAN_CHAT_ID", "PRIZE_CHAT_ID",
+        "GAMBLING_CONTACT", "GAMBLING_ACCOUNT_BAIT", "CASH_TO_OFFICIAL", "MAIL_TO_INVESTIGATOR",
+        "GIG_CHAT_ID", "GOODS_TO_INVESTIGATOR", "MEET_DEPOSIT",
+    }  # fmt: skip
     assert {r.code for r in tr.RULES} - fired - with_example == set()
 
 
 def test_every_script_pair_fires_on_eval_or_has_an_example():
-    """조합(+30점)도 규칙처럼, 평가 파일의 메시지에 걸리거나 따로 예문 테스트가 있어야 한다."""
+    """조합(+30점)도 규칙처럼, 평가 파일의 메시지에 걸리거나 따로 예문 테스트가 있어야 함"""
     from pathlib import Path
 
     fired: set[int] = set()
@@ -153,21 +182,21 @@ def test_every_script_pair_fires_on_eval_or_has_an_example():
 
 
 def test_one_very_long_link_is_checked_quickly(client):
-    """1만 자가 넘는 라벨과 브랜드 키워드의 편집 거리를 일일이 재면 2초가 넘게 걸렸다."""
+    """1만 자가 넘는 라벨과 브랜드 키워드의 편집 거리를 일일이 재면 2초 넘게 걸림"""
     start = time.perf_counter()
     client.post("/v1/check/text", json={"text": "https://" + "a" * 19_000})
     assert time.perf_counter() - start < 1.0
 
 
 def _docs_text() -> str:
-    """README와 docs/*.md를 합친 글. 규칙·브랜드 수를 적은 곳이 문서 어디에 있어도 같이 확인한다."""
+    """README와 docs/*.md를 합친 글. 규칙·브랜드 수를 적은 곳이 문서 어디에 있어도 같이 확인함"""
     root = Path(__file__).parents[2]
     files = [root / "README.md", *sorted((root / "docs").glob("*.md"))]
     return "\n".join(f.read_text(encoding="utf-8") for f in files)
 
 
 def test_readme_rule_counts_match_code():
-    """docs/development.md 점수표의 '규칙 N개 중 M개'(강한 규칙)는 규칙을 더할 때마다 같이 고친다."""
+    """docs/development.md 점수표의 '규칙 N개 중 M개'(강한 규칙)는 규칙을 더할 때마다 같이 고침"""
     import re
 
     m = re.search(r"규칙 (\d+)개 중 (\d+)개", _docs_text())
@@ -187,7 +216,7 @@ def test_readme_brand_and_shortener_counts_match_code():
 
 
 def test_split_new_tactic_gate_matches_the_combined_pattern():
-    # 속도 때문에 갈래별로 나눠 검사한다. 나눈 결과가 원래 하나로 묶은 정규식과 같아야 한다
+    # 속도 때문에 갈래별로 나눠 검사함. 나눈 결과가 원래 하나로 묶은 정규식과 같아야 함
     import glob
 
     assert len(tr._NEW_TACTIC_PARTS) > 50
@@ -209,9 +238,9 @@ def test_new_tactic_gate_is_fast_on_long_input():
 
 
 def test_no_regex_lost_its_backslash():
-    # 영어 복수형 "(profit|return)s?"처럼 영문 갈래 뒤의 s?는 정상으로 본다.
+    # 영어 복수형 "(profit|return)s?"처럼 영문 갈래 뒤의 s?는 정상으로 봄
     # 셸(sed)로 패턴을 고치다 역슬래시가 빠지면 "\s?"가 "s?"로, "[^\n]"이 "[^n]"으로 바뀌어도
-    # 정규식은 여전히 컴파일되고 대부분 맞아서 다른 테스트로는 안 잡힌다 (2026-12-10 ACCOUNT_CHANGED에서 실제로 있었음)
+    # 정규식은 여전히 컴파일되고 대부분 맞아서 다른 테스트로는 안 잡힘
     import re
 
     lost = re.compile(r"(?<![\\a-zA-Z])(?<![a-zA-Z]\))[sdbwn]\?|(?<![\\a-zA-Z])[sdw]\{|\[\^n\]")

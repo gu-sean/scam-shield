@@ -1,9 +1,9 @@
-"""모델 확률을 문장마다 한 줄씩 찍는다. 개발 PC와 운영 VM 컨테이너에서 같은 값이 나오는지 비교하는 데 쓴다.
+"""모델 확률을 문장마다 한 줄씩 찍음. 개발 PC와 운영 VM 컨테이너에서 같은 값이 나오는지 비교하는 데 씀
 
     python ml/compare_probs.py <모델 폴더> <라벨<TAB>본문 tsv>
 
-int8 양자화 모델은 CPU 명령어(AVX2·VNNI)에 따라 값이 달라질 수 있다 (2026-12-18 사고: PC 0.95 → VM 0.01).
-deploy/check_model.ps1이 이 스크립트를 양쪽에서 돌려 비교한다. 서버 이미지에 있는 것(onnxruntime·tokenizers)만 쓴다.
+int8 양자화 모델은 CPU 명령어(AVX2·VNNI)에 따라 값이 달라질 수 있음 (docs/model.md)
+deploy/check_model.ps1이 이 스크립트를 양쪽에서 돌려 비교함. 서버 이미지에 있는 것(onnxruntime·tokenizers)만 씀
 """
 
 import sys

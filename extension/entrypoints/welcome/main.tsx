@@ -1,10 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { injectTheme } from '@/lib/theme';
-import App from './App';
+import '@/assets/theme.css';
+import '@/assets/ui.css';
+import '@/assets/page.css';
 import './style.css';
+import App from './App';
 
-injectTheme();
+document.body.classList.add('ss');
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

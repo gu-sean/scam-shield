@@ -1,5 +1,5 @@
 -- 사기 탐지 서비스 DB 스키마 (PostgreSQL + pgvector)
--- 사용자 원문은 저장하지 않는다. 개인정보가 들어갈 수 있는 값은 SHA-256 해시로만 보관한다.
+-- 사용자 원문은 저장하지 않음. 개인정보가 들어갈 수 있는 값은 SHA-256 해시로만 보관함
 
 CREATE EXTENSION IF NOT EXISTS vector;
 
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS blocklist_url (
 CREATE INDEX IF NOT EXISTS blocklist_url_domain_idx ON blocklist_url (domain);
 CREATE INDEX IF NOT EXISTS blocklist_url_last_seen_idx ON blocklist_url (last_seen);
 
--- 사칭 대상 브랜드와 공식 도메인 (지금은 backend/app/detection/brands.py에 시드가 있다)
+-- 사칭 대상 브랜드와 공식 도메인 (목록은 backend/app/detection/brands.py)
 CREATE TABLE IF NOT EXISTS protected_brand (
   id               BIGSERIAL PRIMARY KEY,
   name             TEXT NOT NULL UNIQUE,
@@ -58,18 +58,18 @@ CREATE TABLE IF NOT EXISTS reported_identifier (
   UNIQUE (kind, value_hash)
 );
 
--- 번호 신고 기록: 설치(해시)마다 한 표. 서로 다른 설치 3곳 이상이, 서로 다른 네트워크 3곳 이상에서 신고해야 반영한다
+-- 번호 신고 기록: 설치(해시)마다 한 표. 서로 다른 설치 3곳 이상이, 서로 다른 네트워크 3곳 이상에서 신고해야 반영함
 CREATE TABLE IF NOT EXISTS reported_identifier_vote (
   kind           TEXT NOT NULL CHECK (kind IN ('account', 'phone')),
   value_hash     TEXT NOT NULL,
   reporter_hash  TEXT NOT NULL,
-  network_hash   TEXT NOT NULL DEFAULT '',  -- 신고한 곳의 IP 대역(/24, /48) 해시. IP 원문은 저장하지 않는다
+  network_hash   TEXT NOT NULL DEFAULT '',  -- 신고한 곳의 IP 대역(/24, /48) 해시. IP 원문은 저장하지 않음
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (kind, value_hash, reporter_hash)
 );
 
 -- 위험하다고 나온 글 속 번호의 7일 집계 (backend/app/sightings.py).
--- 세 값 모두 서버 비밀값으로 만든 HMAC이다. 설치·네트워크 값은 번호마다 달라 서로 이을 수 없다
+-- 세 값 모두 서버 비밀값으로 만든 HMAC임. 설치·네트워크 값은 번호마다 달라 서로 이을 수 없음
 CREATE TABLE IF NOT EXISTS identifier_sighting (
   value_key     TEXT NOT NULL,
   reporter_key  TEXT NOT NULL,

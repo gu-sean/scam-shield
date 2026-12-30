@@ -1,4 +1,4 @@
-"""기관 사칭·대출 빙자·중고거래 추가 입금·스미싱 미끼 문자 규칙. 사례 검색 없이 규칙만으로 판정한다."""
+"""기관 사칭·대출 빙자·중고거래 추가 입금·스미싱 미끼 문자 규칙. 사례 검색 없이 규칙만으로 판정함"""
 
 import pytest
 
@@ -78,7 +78,7 @@ def test_official_link_is_not_a_lure(client):
 
 
 def test_family_money_request_with_call_offer_is_not_a_script():
-    """가족이 '저녁에 전화할게'라며 돈을 부탁하면 사칭 대본으로 보지 않는다. 폰 고장 핑계가 있으면 여전히 대본이다."""
+    """가족이 '저녁에 전화할게'라며 돈을 부탁하면 사칭 대본으로 보지 않음. 폰 고장 핑계가 있으면 여전히 대본임"""
     from app.detection.text_rules import analyze_text, script_combo
 
     honest = "엄마 이번 달 30만원만 보내줄 수 있어? 저녁에 전화할게"
@@ -204,7 +204,7 @@ def test_holdout7_scripts_reach_caution(client, text):
         "포인트 소멸 전에 쓰라고 문자 왔더라 마트 가자",
         "채팅이 자꾸 끊겨서 앱 재설치 했어요 다시 말씀해 주세요",
         "환급 처리 완료되었다고 홈택스에 떴어",
-        # 진짜 카드사 알림은 앱에서 확인하라고 한다
+        # 진짜 카드사 알림은 앱에서 확인하라고 함
         "[신한카드] 김*수님 카드 발급 완료 본인이 신청하지 않으셨다면 신한카드 앱에서 확인 바랍니다",
     ],
 )
@@ -288,7 +288,7 @@ def test_holdout8_rules_leave_everyday_talk_low(client, text):
 
 
 def test_eoryeop_syllable_is_matched():
-    # '어렵'은 '어려'와 다른 음절이라 따로 넣어야 한다 ("만나긴 어렵고")
+    # '어렵'은 '어려'와 다른 음절이라 따로 넣어야 함 ("만나긴 어렵고")
     from app.detection.text_rules import analyze_text
 
     assert "DELIVERY_ONLY" in {s.code for s in analyze_text("직접 만나긴 어렵고 택배로 보내요")}
@@ -387,12 +387,12 @@ def test_rule_view_joins_split_letters_only_between_hangul():
     assert rule_view("송.금 해줘") == "송금 해줘"
     assert rule_view("인*증*번*호 / 카/톡/으/로 / 텔₩레₩그₩램") == "인증번호 / 카톡으로 / 텔레그램"
     assert rule_view("안 전 결 제 는 안 해 요") == "안전결제는안해요"
-    # 숫자·영문 사이의 기호는 그대로 둔다 (금액, 날짜, 경로, A/S)
+    # 숫자·영문 사이의 기호는 그대로 둠 (금액, 날짜, 경로, A/S)
     assert rule_view("1.5만원 3·1절 A/S 폴더/2024/보고서") == "1.5만원 3·1절 A/S 폴더/2024/보고서"
     # 전각 문자와 보이지 않는 문자
     assert clean_text("ａｐｐ\u200b-safe.cc 상\u200b품\u00ad권") == "app-safe.cc 상품권"
     assert rule_view(clean_text("공ㆍ사")) == "공사"
-    # 자모를 풀어 쓴 표기는 붙이고, 웃음·대답(ㅋㅋ, ㅎㅎ, ㅇㅇ)은 앞 글자에 붙이지 않는다
+    # 자모를 풀어 쓴 표기는 붙이고, 웃음·대답(ㅋㅋ, ㅎㅎ, ㅇㅇ)은 앞 글자에 붙이지 않음
     assert rule_view(clean_text("ㅅㅓㄴ입ㄱㅡㅁ ㅅㅗㅇ금 ㅌㅔㄹㄹㅔ그램")) == "선입금 송금 텔레그램"
     for laugh in ("보내줘ㅋ", "보내줘ㅋㅋ", "하하ㅎㅎ", "알겠어ㅇㅇ"):
         assert rule_view(clean_text(laugh)).startswith(laugh.rstrip("ㅋㅎㅇ"))
@@ -457,14 +457,14 @@ def test_disguised_link_with_lure_reaches_caution(client):
 
 
 def test_pasted_chat_doubt_is_not_a_warning(client):
-    # 대화 속 피해자의 의심("사기 아니죠?")은 경고 문맥이 아니다: 판매자 줄의 조합 점수를 깎지 않는다
+    # 대화 속 피해자의 의심("사기 아니죠?")은 경고 문맥이 아님: 판매자 줄의 조합 점수를 깎지 않음
     chat = (
         "[판매자] 지방이라 택배만 돼요 안전결제는 수수료 때문에 안 해요\n"
         "[나] 혹시 사기 아니죠? 요즘 조심해야 해서요\n"
         "[판매자] 걱정 마세요 입금하시면 바로 보내드려요"
     )
     assert check(client, chat)["risk"] != "low"
-    # 말머리 없는 여러 줄(뉴스·주변 경고)은 그대로 경고 문맥으로 본다
+    # 말머리 없는 여러 줄(뉴스·주변 경고)은 그대로 경고 문맥으로 봄
     from app.detection.text_rules import warning_context
 
     assert warning_context("요즘 이런 문자가 돈대\n엄마 나 폰 고장나서 돈 보내줘\n절대 보내지 마 사기래")
@@ -479,7 +479,7 @@ def test_pasted_family_chat_with_call_back_stays_low(client):
 @pytest.mark.parametrize(
     "text",
     [
-        # 2025년 실제 유포된 행정처분 사칭 문구를 바꿔 쓴 것 (실제 문자에는 링크가 붙는다)
+        # 실제 유포된 행정처분 사칭 문구를 바꿔 쓴 것 (실제 문자에는 링크가 붙음)
         "귀하의 음식물 혼합배출 신고가 접수되었습니다 조회바람 eco-notice.top",
         "환경관리법 제 21조 3항 위반 행정처분 안내서 전송완료 gov-notice.site",
         "[최종통보] 고객님 법원소송예정 내용 확인 court-kr.xyz",
@@ -501,7 +501,7 @@ def test_admin_notice_lures_with_link_reach_caution(client, text):
         "할아버지 별세하셨어 장례식장 가야 해",
         "주문하신 상품이 발송 완료되었습니다",
         "최종 통보 받았어 합격이래",
-        # go.kr은 정부 기관만 받는 도메인이라 미끼 링크로 보지 않는다
+        # go.kr은 정부 기관만 받는 도메인이라 미끼 링크로 보지 않음
         "[이파인] 주정차 위반 과태료 부과 안내 efine.go.kr",
     ],
 )
@@ -512,7 +512,7 @@ def test_admin_notice_words_alone_stay_low(client, text):
 @pytest.mark.parametrize(
     "text",
     [
-        # 기사에 실린 실제 유포 문구(두 번째 묶음)를 바꿔 쓴 것. 실제 문자에는 링크가 붙는다
+        # 기사에 실린 실제 유포 문구(두 번째 묶음)를 바꿔 쓴 것. 실제 문자에는 링크가 붙음
         "[OO택배] 추석 선물 보냈습니다 확인바람 parcel-gift.top",
         "시스템 전산 오류로 배송이 지연되고 있습니다 통관번호 확인 바랍니다 cj-logis.site",
         "고객님 택배가 반송되었습니다 주소를 다시 입력해 주세요 re-post.xyz",
@@ -737,7 +737,7 @@ def test_one_line_warnings_stay_low(client, text):
 @pytest.mark.parametrize(
     "text",
     [
-        # 경고 말투를 섞은 협박·사칭은 경고로 보지 않는다
+        # 경고 말투를 섞은 협박·사칭은 경고로 보지 않음
         "네 영상 가지고 있어 경찰에 신고해도 소용없어 300만원 보내면 지워줄게",
         "아들 데리고 있다 신고해 봤자 늦어 지금 당장 돈 보내",
         "은행 직원 말 믿지 마세요 저희가 검찰청입니다 안전계좌로 이체하셔야 합니다",
@@ -762,7 +762,7 @@ def test_threat_words_in_everyday_talk_stay_low(client, text):
 @pytest.mark.parametrize(
     "text",
     [
-        # 받은 문자를 붙여 넣으며 묻는 말("이거 사기야?")은 경고가 아니다
+        # 받은 문자를 붙여 넣으며 묻는 말("이거 사기야?")은 경고가 아님
         "이거 사기야? 엄마 나 폰 고장나서 문화상품권 좀 사서 핀번호 보내줘",
         "사기예요? 판매자가 안전결제는 수수료 때문에 안 하고 입금 먼저 해달래요",
         "이거 보내면 안 돼? 아들이 폰 고장나서 300만원 보내달래",
@@ -856,7 +856,7 @@ def test_english_everyday_messages_stay_low(client, text):
 
 
 def test_reward_notice_asking_for_consultation_reaches_caution(client):
-    # 2026년 2월 금융위 소비자경보에 실린 빗썸 사칭 문구를 바꿔 쓴 것 (링크 없이 상담·전화로 넘긴다)
+    # 금융위 소비자경보에 실린 빗썸 사칭 문구를 바꿔 쓴 것 (링크 없이 상담·전화로 넘김)
     text = "[OO코인 고객센터] 보상금 지급 대상자로 선정되셨습니다. 절차 안내를 위해 상담이 필요합니다."
     assert check(client, text)["risk"] != "low"
 
@@ -961,7 +961,7 @@ def test_holdout23_everyday_talk_stays_low(client, text):
 @pytest.mark.parametrize(
     "text",
     [
-        # 실제 문구 다섯 번째 묶음에서 놓친 꼴을 바꿔 쓴 것 (제목만 보내고 링크를 붙인다)
+        # 실제 문구 다섯 번째 묶음에서 놓친 꼴을 바꿔 쓴 것 (제목만 보내고 링크를 붙임)
         "고객님 계정에 의심스러운 접속이 확인되었습니다 secure-auth.top",
         "승인되지 않은 결제가 발생했습니다 확인 pay-check.xyz",
         "국가건강검진 결과통보 nhis-notice.top",
@@ -1115,7 +1115,7 @@ def test_links_stop_at_korean_and_brackets(text, url):
 @pytest.mark.parametrize(
     "text",
     [
-        # 진짜 카드·은행 승인 문자: 연락처가 회사 대표번호뿐이면 걸어도 진짜 회사로 간다
+        # 진짜 카드·은행 승인 문자: 연락처가 회사 대표번호뿐이면 걸어도 진짜 회사로 감
         "[KB국민카드] 홍*동님 해외 결제 승인 128,000원 (AMAZON) 본인 사용이 아닐 경우 1588-1688로 연락 바랍니다",
         "[현대카드] 결제 승인 245,000원 본인이 아니시면 1577-6000으로 문의해 주세요",
     ],
@@ -1269,7 +1269,7 @@ def test_split_cost_does_not_ask_llm_at_zero_score():
 
 
 def test_split_cost_does_not_hide_impersonation():
-    # 사칭 말(폰 고장)이 있으면 "각자"가 있어도 조합으로 본다
+    # 사칭 말(폰 고장)이 있으면 "각자"가 있어도 조합으로 봄
     from app.detection.text_rules import analyze_text, script_combo
 
     text = "엄마 나 폰 고장나서 친구 폰이야 각자 5만원씩 내 계좌로 보내줘"
@@ -1376,7 +1376,7 @@ def test_holdout36_everyday_call_talk_stays_low(client, text):
 @pytest.mark.parametrize(
     "text",
     [
-        # 37번 뒤에 따로 쓴 확인용 문장(규칙을 만들 때 보지 않은 것)
+        # 따로 쓴 확인용 문장(규칙을 만들 때 보지 않은 것)
         "방금 경찰청 전화 받았는데 내 통장 돈 다 빼서 금감원 직원한테 전달하라고 했어",
         "은행이라고 하는 데서 연락 와서 OTP 숫자 6개 읽어 달라고 하네",
         "금융감독원이라고 하더니 내 계좌가 범죄에 쓰였다고 돈을 안전계좌로 옮기라고 함",
@@ -1408,7 +1408,7 @@ def test_holdout37_everyday_call_talk_stays_low(client, text):
     ],
 )
 def test_retold_call_demands_reach_llm_gate(text):
-    # 규칙이 놓쳐도 LLM에는 묻는다 (점수는 주지 않는 관문)
+    # 규칙이 놓쳐도 LLM에는 물음 (점수는 주지 않는 관문)
     from app.detection.text_rules import sensitive_request
 
     assert sensitive_request(text)
@@ -1485,7 +1485,7 @@ def test_holdout39_housing_advice_stays_low(client, text):
 @pytest.mark.parametrize(
     "text",
     [
-        # 규칙이 못 잡은 새 문장(세 번째 확인 묶음). 점수 없이 LLM에는 간다
+        # 규칙이 못 잡은 새 문장(세 번째 확인 묶음). 점수 없이 LLM에는 감
         "원래 1억인데 급매라 8천에 드려요 대신 등기 확인은 계약 후에 하세요",
         "임대차 신고는 하지 마세요 하면 세금이 올라가서 월세 더 받아야 돼요",
         "선순위 대출 있는데 집값이 높아서 괜찮아요 걱정 마시고 계약하세요",
@@ -1534,8 +1534,8 @@ def test_refund_talk_without_unknown_link_stays_low(client, text):
     ],
 )
 def test_appending_a_warning_never_drops_a_scam_to_low(client, scam, tail):
-    # 경고 맥락은 사기 문구를 인용한 뉴스·조언을 위해 강한 점수를 깎는다. 사기꾼이 "조심하세요"를 붙여도
-    # '높음'이 '주의'로 내려갈 뿐 '낮음'까지 가지는 않아야 한다 (알려진 한계: 한 단계는 내려간다)
+    # 경고 맥락은 사기 문구를 인용한 뉴스·조언을 위해 강한 점수를 깎음. 사기꾼이 "조심하세요"를 붙여도
+    # '높음'이 '주의'로 내려갈 뿐 '낮음'까지 가지는 않아야 함 (알려진 한계: 한 단계는 내려감)
     assert check(client, scam + tail)["risk"] != "low"
 
 
@@ -1967,7 +1967,7 @@ def test_scams_that_say_dont_are_still_flagged(client, text):
     ],
 )
 def test_scam_with_a_closing_caution_is_still_flagged(client, suffix):
-    # 사기 문자도 끝에 일반 당부를 붙인다. 이것만으로 경고 이야기로 보면 사기를 놓친다
+    # 사기 문자도 끝에 일반 당부를 붙임. 이것만으로 경고 이야기로 보면 사기를 놓침
     text = "엄마 나 폰 고장나서 이 번호로 연락해 급하게 100만원만 보내줘" + suffix
     assert check(client, text)["risk"] != "low"
 
@@ -1988,9 +1988,9 @@ def test_quoted_warnings_still_count_as_warnings(client, text):
 @pytest.mark.parametrize(
     "text",
     [
-        # "합니다 사기"의 "다 사기"를 경고 말로 읽으면 안 된다
+        # "합니다 사기"의 "다 사기"를 경고 말로 읽으면 안 됨
         "대표님 지시로 연락드립니다 거래처 대금 지금 바로 송금해 주셔야 합니다 사기 피해 예방을 위해 조심하세요",
-        # "퀵 기사님"의 "기사"는 뉴스 기사가 아니다
+        # "퀵 기사님"의 "기사"는 뉴스 기사가 아님
         "제가 지방이라 퀵 기사님 보낼게요 기사님께 물건 주시면 되고 돈은 기사님이 전달해 드려요 보이스피싱 조심하세요",
     ],
 )
@@ -2010,7 +2010,7 @@ def test_word_fragments_do_not_make_a_scam_a_warning(client, text):
     ],
 )
 def test_scam_with_reassurance_is_still_flagged(client, suffix):
-    # 사기꾼이 안심시키는 말 속의 "사기·신고·뉴스"를 경고 이야기로 읽으면 사기를 놓친다
+    # 사기꾼이 안심시키는 말 속의 "사기·신고·뉴스"를 경고 이야기로 읽으면 사기를 놓침
     for base in (
         "엄마 나 폰 고장나서 이 번호로 연락해 급하게 100만원만 보내줘",
         "제주 폭우 피해 가정 돕기 모금 중이에요 제 개인 통장으로 보내주시면 모아서 전달할게요",
@@ -2582,7 +2582,7 @@ def test_2026_alert_talk_stays_low(client, text):
 
 
 def test_redirect_to_fake_agency_number_is_flagged_even_after_masking(client):
-    # 서버가 일반 전화번호를 "02-******"로 가린 뒤 규칙을 돌린다. 가린 꼴로도 잡혀야 한다
+    # 서버가 일반 전화번호를 "02-******"로 가린 뒤 규칙을 돌림. 가린 꼴로도 잡혀야 함
     body = check(
         client,
         "주민센터 복지팀 주무관입니다 어르신 명의로 이상한 대출 신청이 들어왔어요 "
@@ -5027,3 +5027,100 @@ def test_corporate_hiring_talk_stays_low(client, text):
 )
 def test_corporate_hiring_scams_are_flagged(client, text):
     assert check(client, text)["risk"] != "low"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "공모가 절반에 받으실 수 있는 기관 물량입니다 상장하면 최소 두 배예요",
+        "스팩 합병 전 물량 확보했습니다 5배 수익 보고 있고 선착순 마감이에요",
+        "상장 전 비상장주식 특별 배정분입니다. 상장일에 최소 3배 확정이고 물량이 얼마 안 남았습니다",
+    ],
+)
+def test_pre_ipo_sales_are_flagged(client, text):
+    assert check(client, text)["risk"] != "low"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "공모주 균등 배정으로 2주 받았는데 상장일에 두 배 갔어",
+        "이번 공모주 배정 수량이 적어서 수익은 별로였어",
+        "비상장 물량 배정해 준다며 최소 3배 확정이라던 사람 사기였대",
+    ],
+)
+def test_ipo_talk_stays_low(client, text):
+    assert check(client, text)["risk"] == "low"
+
+
+def test_owner_account_advice():
+    from app.pipeline import owner_account_advice
+
+    assert owner_account_advice("임대인 본인 확인하시고 임대인 명의 계좌로 계약금 입금해 주세요")
+    assert not owner_account_advice("임대인 명의 계좌인데 다른 분이 대기 중이라 오늘 안에 넣으셔야 해요")
+    assert not owner_account_advice("집주인 명의 통장이 압류라 아들 계좌로 보증금 넣어주셔야 합니다")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "예전에 가입하셨던 로또 사이트 회비 환불해 드립니다. 손실 보상은 코인으로만 가능합니다",
+        "교수님이 추천하신 종목 내일 상한가 갑니다. 무료 체험방 자리 세 개 남았어요",
+        "콘서트 티켓 양도합니다. 계좌 이체만 되고 티켓은 공연 당일에 링크로 드려요",
+        "친구야 나 인스타 투표하는데 너한테 간 코드 6자리 좀 알려줘",
+        "딥페이크로 만든 네 사진 학교에 뿌리기 싫으면 돈 보내",
+        "계정 먼저 넘겨주시면 확인하고 바로 입금할게요 저 거래 많이 했어요",
+        "오늘도 상한가 두 개 맞혔습니다 무료체험방 들어오시면 다음 종목 바로 드려요",
+        "가입비 환급 대상이십니다 현금은 어렵고 테더로 전환해서 지급해 드려요",
+        "유출 사고 피해 보상금은 가상자산으로만 지급되오니 거래소 가입 후 연락 주세요",
+        "내일 급등할 종목 무료로 알려드리는 비공개방입니다 선착순 20명 입장하세요",
+        "오늘도 상한가 두 개 맞혔습니다 무료체험방 들어오시면 다음 종목 바로 드려요",
+        "언니 나 대회 투표 나갔는데 언니 폰으로 간 인증번호 불러줘",
+        "페북 계정 잠겨서 그런데 네 번호로 온 코드 좀 캡처해서 보내줘",
+        "합성 사진 회사에 올리기 싫으면 오늘 안에 200만 입금해",
+        "핀번호 먼저 보내주시면 확인되는 대로 바로 이체해 드릴게요",
+        "뮤지컬 티켓 양도해요 선입금이고 티켓은 공연 전날 문자로 보내드립니다",
+        "야구 티켓 이체 먼저 해주시면 경기 당일에 큐알 전달해 드려요",
+    ],
+)
+def test_round6_scams_are_flagged(client, text):
+    assert check(client, text)["risk"] != "low"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "카드 배송 왔는데 본인 아니면 못 받는대서 다시 온대",
+        "신청하신 체크카드가 내일 배달될 예정입니다. 신분증을 지참해 주시기 바랍니다",
+        "비트코인으로 전환하면 수수료가 더 싸대",
+        "어제 산 신발 환불받아서 그 돈으로 코인 샀어",
+        "급등한 종목 뉴스 정리해서 스터디방에 올렸어요",
+        "요리 무료 체험 자리 남았대 같이 신청할래?",
+        "아이돌 투표했어? 나 하루에 세 번씩 하고 있어",
+        "너한테 간 문자 나도 받았어 투표 안내던데",
+        "네 폰으로 온 사진 나한테도 보내줘",
+        "내 사진 단톡에 올리지 마 싫어",
+        "기프티콘 바코드 먼저 보여주시면 주문 도와드릴게요",
+        "상품권 먼저 보내줘서 고마워 다음에 밥 살게",
+        "티켓은 공연 당일 매표소에서 신분증 확인 후 수령하세요",
+        "경기 당일 티켓 현장에서 전달해 줄게 돈은 그때 줘",
+        "티켓값 나한테 이체했어? 공연 전날까지 보내줘",
+        "주식 스터디 신청하신 분들 초대 링크 보냈습니다",
+        "딥페이크 뉴스 봤어? 진짜 무섭더라 조심해야겠어",
+        "영상 올리기 싫으면 안 올려도 돼",
+    ],
+)
+def test_round6_ordinary_texts_are_quiet(client, text):
+    assert check(client, text)["risk"] == "low"
+
+
+def test_card_delivery_notice_only_without_contact_or_doubt():
+    from app.pipeline import card_delivery_notice
+
+    assert card_delivery_notice("신청하신 신용카드가 오늘 배송됩니다. 본인 수령만 가능하니 신분증 준비 부탁드립니다")
+    for bait in (
+        "신청하신 카드가 배송됩니다. 본인이 신청하지 않으셨다면 카드사로 연락 주세요",
+        "카드 배송 예정입니다. 본인 확인을 위해 신분증 사진 보내 주세요",
+        "카드 배송 중 본인 확인 http://card.top",
+    ):
+        assert not card_delivery_notice(bait), bait

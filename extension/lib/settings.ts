@@ -6,11 +6,13 @@ const ONE_DAY = 24 * 60 * 60 * 1000;
 
 export interface Settings {
   autoCheck: boolean;
-  /** 로그인 화면 내용 검사 (lib/page.ts). 페이지 안을 읽으므로 사용자가 직접 켤 때만 한다 */
+  /** 로그인 화면 내용 검사 (lib/page.ts). 페이지 안을 읽으므로 사용자가 직접 켤 때만 함 */
   pageCheck: boolean;
   allowlist: string[];
-  /** 경고창과 팝업을 큰 글씨로 보여 준다 (부모님 세대 사용자) */
+  /** 경고창과 팝업을 큰 글씨로 보여 줌 (부모님 세대 사용자) */
   largeText: boolean;
+  /** 장터 게시글의 "이 거래 검사" 버튼 */
+  tradeButton: boolean;
 }
 
 export async function getInstallId(): Promise<string> {
@@ -23,7 +25,8 @@ export async function getInstallId(): Promise<string> {
 
 export async function getSettings(): Promise<Settings> {
   const { settings } = await browser.storage.local.get('settings');
-  return { autoCheck: true, pageCheck: false, allowlist: [], largeText: false, ...(settings as Partial<Settings> | undefined) };
+  const defaults: Settings = { autoCheck: true, pageCheck: false, allowlist: [], largeText: false, tradeButton: true };
+  return { ...defaults, ...(settings as Partial<Settings> | undefined) };
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {
@@ -49,7 +52,7 @@ export interface PrefixList {
   stale: boolean;
 }
 
-/** 위험 호스트 해시 prefix 목록. 아직 받지 못했으면 빈 목록이다. */
+/** 위험 호스트 해시 prefix 목록. 아직 받지 못했으면 빈 목록임. */
 export async function getCachedPrefixes(): Promise<PrefixList> {
   const { blockPrefixes, blockPrefixLen, blockPrefixesFetchedAt } = await browser.storage.local.get([
     'blockPrefixes',

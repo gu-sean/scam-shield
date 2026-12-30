@@ -1,13 +1,13 @@
 """피싱·악성 URL 블랙리스트 저장소.
 
 매칭 규칙
-- URL 전체가 같으면 일치 (url_hash).
-- 호스트 단위 일치는 그 호스트가 한 사람만 쓰는 전용 호스트일 때만 허용한다 (host_level).
+- URL 전체가 같으면 일치 (url_hash)
+- 호스트 단위 일치는 그 호스트가 한 사람만 쓰는 전용 호스트일 때만 허용함 (host_level)
   docs.google.com, github.com 같은 공유 호스트나 공식 브랜드 도메인을 호스트 단위로 막으면
-  정상 페이지 전체가 위험으로 표시되기 때문이다.
+  정상 페이지 전체가 위험으로 표시되기 때문
 
-확장에는 호스트 SHA-256의 앞 8자리(prefix)만 내려보낸다. 확장은 방문한 호스트의 prefix가
-목록에 있을 때만 서버에 묻기 때문에, 방문 기록 전체를 서버로 보내지 않는다.
+확장에는 호스트 SHA-256의 앞 8자리(prefix)만 내려보냄. 확장은 방문한 호스트의 prefix가
+목록에 있을 때만 서버에 묻기 때문에, 방문 기록 전체를 서버로 보내지 않음
 """
 
 import hashlib
@@ -25,9 +25,9 @@ from app.detection.domain import extract_host, official_brand
 log = logging.getLogger(__name__)
 
 Source = Literal["urlhaus", "safe_browsing", "user_report", "manual"]
-PREFIX_HEX_LEN = 8  # 4바이트. 충돌하면 서버가 전체 URL로 다시 확인한다.
+PREFIX_HEX_LEN = 8  # 4바이트. 충돌하면 서버가 전체 URL로 다시 확인함
 
-# 여러 사용자가 콘텐츠를 올리는 호스트. URL 전체 일치로만 막는다.
+# 여러 사용자가 콘텐츠를 올리는 호스트. URL 전체 일치로만 막음
 SHARED_HOSTS = frozenset(
     {
         "docs.google.com",
@@ -64,7 +64,10 @@ def normalize_url(url: str) -> str:
     """대소문자, 기본 포트, fragment 차이를 없앤 비교용 URL."""
     if "://" not in url:
         url = "http://" + url
-    parts = urlsplit(url.strip())
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:  # "http://[" 같은 깨진 주소
+        return url.strip().split("#", 1)[0]
     scheme = parts.scheme.lower()
     host = (parts.hostname or "").lower().rstrip(".")
     try:
@@ -160,7 +163,7 @@ class PostgresBlocklistStore:
         return len(rows)
 
     def prune(self, older_than_days: int) -> int:
-        """피드에서 사라진 지 오래된 항목 삭제. 사용자 신고와 수동 등록은 남긴다."""
+        """피드에서 사라진 지 오래된 항목 삭제. 사용자 신고와 수동 등록은 남김"""
         with self.pool.connection() as conn:
             cur = conn.execute(
                 """
@@ -179,7 +182,7 @@ class PostgresBlocklistStore:
 
 
 def open_postgres_store(database_url: str, timeout: float = 3.0) -> PostgresBlocklistStore | None:
-    """DB에 연결되면 Postgres 저장소를, 아니면 None을 돌려준다 (서버는 메모리 저장소로 계속 동작)."""
+    """DB에 연결되면 Postgres 저장소를, 아니면 None을 돌려줌 (서버는 메모리 저장소로 계속 동작)"""
     pool = open_pool(database_url, "blocklist", timeout)
     return PostgresBlocklistStore(pool) if pool else None
 

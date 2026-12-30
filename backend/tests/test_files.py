@@ -37,6 +37,11 @@ def test_every_signal_has_a_weight():
         ("pdf", [], "low"),
         ("exe", ["EXE_FILE"], "low"),
         ("office", ["OFFICE_MACRO"], "low"),
+        ("office", ["OFFICE_REMOTE"], "caution"),
+        ("pdf", ["PDF_ACTION"], "low"),
+        ("archive", ["ARCHIVE_UNSEEN"], "low"),
+        ("other", ["HTML_LOGIN"], "caution"),
+        ("other", ["HTML_LOGIN", "HTML_HIDDEN", "DISGUISED_NAME"], "high"),
         ("apk", ["APK_FILE"], "caution"),
         ("script", ["SCRIPT_FILE"], "caution"),
         ("archive", ["ARCHIVE_RUNNABLE", "ENCRYPTED_ARCHIVE"], "caution"),
@@ -50,6 +55,15 @@ def test_risk_by_signals(client, kind, signals, risk):
     assert body["risk"] == risk
     assert [r["code"] for r in body["reasons"]] == [c for c in FILE_SIGNALS if c in signals]
     assert body["hash_checked"] is False
+
+
+def test_login_page_file_warns_about_passwords(client):
+    body = check(client, "other", ["HTML_LOGIN"])
+    assert "비밀번호" in body["summary"] and "비밀번호" in body["actions"][0]
+
+
+def test_unseen_archive_is_not_called_clean(client):
+    assert "확인하지 못했습니다" in check(client, "archive", ["ARCHIVE_UNSEEN"])["summary"]
 
 
 def test_unknown_signals_are_ignored(client):
@@ -81,7 +95,7 @@ def test_unknown_hash_and_failures_are_different(client):
     ):
         services.malware_bazaar = bazaar(bad, calls)
         assert check(client, "exe", ["EXE_FILE"])["hash_checked"] is False
-    assert len(calls) == 4  # 실패는 캐시하지 않는다
+    assert len(calls) == 4  # 실패는 캐시하지 않음
 
 
 def test_personal_files_are_not_looked_up(client):

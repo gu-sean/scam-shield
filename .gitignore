@@ -15,7 +15,7 @@ extension/.wxt/
 .env
 .env.*
 !.env.example
-# 확장의 운영 API 주소(비밀값 아님). 없으면 빌드가 localhost를 보게 된다
+# 확장의 운영 API 주소(비밀값 아님). 없으면 빌드가 localhost를 보게 됨
 !extension/.env.production
 
 # OS / 편집기
@@ -41,6 +41,6 @@ docs/store/
 backend/ml/cv_oof*.json
 # 내려받은 공개 데이터 (라이선스가 서로 달라 저장소에 넣지 않음, ml/fetch_data.py로 받음)
 backend/ml/data/
-# 분류 모델 파일(KcELECTRA-base int8, 약 110MB)은 GitHub 한도(100MB)를 넘어 저장소에 넣지 않는다.
-# ml/train_classifier.py로 만들고 deploy/upload.ps1이 서버에 올린다 (docs/development.md '자체 분류 모델')
+# 분류 모델 파일(KcELECTRA-base int8, 약 110MB)은 GitHub 한도(100MB)를 넘어 저장소에 넣지 않음
+# ml/train_classifier.py로 만들고 deploy/upload.ps1이 서버에 올림 (docs/model.md)
 backend/app/models/scam_clf/model.onnx

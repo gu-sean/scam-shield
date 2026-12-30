@@ -1,4 +1,4 @@
-"""여러 사용자의 검사 결과 합치기 (번호·계좌 7일 집계)."""
+"""여러 사용자의 검사 결과 합치기 (번호·계좌 7일 집계)"""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -32,10 +32,10 @@ def check(n: int, text: str, net: int | None = None, **extra) -> dict:
 def test_number_seen_in_risky_messages_of_several_people():
     for n in range(SIGHTING_MIN):
         assert SIGNAL not in check(n, PLAIN)["signals"]
-        assert check(n, SCAM)["risk"] == "high"  # 두 번째부터는 캐시된 판정이지만 그래도 센다
+        assert check(n, SCAM)["risk"] == "high"  # 두 번째부터는 캐시된 판정이지만 그래도 셈
     body = check(99, PLAIN)
     assert SIGNAL in body["signals"] and body["score"] == 30  # 새 번호 안내 10 + 집계 20
-    assert body["risk"] == "low"  # 이 신호만으로는 경고하지 않는다
+    assert body["risk"] == "low"  # 이 신호만으로는 경고하지 않음
     assert "의심 메시지" in body["summary"]
 
 
@@ -79,7 +79,7 @@ def test_stored_values_cannot_be_linked():
     who = Checker("r1", "n1")
     a, b = keys.row(PHONE, who), keys.row(hash_identifier("010-1111-2222"), who)
     assert PHONE not in (a.value_key, a.reporter_key, a.network_key)
-    assert a.reporter_key != b.reporter_key and a.network_key != b.network_key  # 같은 사람의 검사를 이을 수 없다
+    assert a.reporter_key != b.reporter_key and a.network_key != b.network_key  # 같은 사람의 검사를 이을 수 없음
     assert SightingKeys("other").value(PHONE) != a.value_key
 
 

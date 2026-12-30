@@ -41,7 +41,7 @@ log = logging.getLogger("uvicorn.error")  # uvicorn이 이미 출력하도록 �
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """설정에 따라 실제 저장소·외부 API 클라이언트를 끼운다. 없으면 메모리·비활성으로 동작한다."""
+    """설정에 따라 실제 저장소·외부 API 클라이언트를 끼움. 없으면 메모리·비활성으로 동작함"""
     settings = get_settings()
     pool = open_pool(settings.database_url, "api")
     if pool:
@@ -86,13 +86,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         pool.close()
 
 
-# 운영(ENV=production)에서는 API 문서 화면(/docs, /redoc, /openapi.json)을 열지 않는다
+# 운영(ENV=production)에서는 API 문서 화면(/docs, /redoc, /openapi.json)을 열지 않음
 _public_docs = get_settings().env != "production"
 app = FastAPI(
     title="Scam Shield API",
     version="0.1.0",
     lifespan=lifespan,
-    # Caddy도 64KB로 막지만, 프록시 없이 띄웠을 때도 큰 본문을 끝까지 읽지 않게 서버에서 한 번 더 막는다 (413)
+    # Caddy도 64KB로 막지만, 프록시 없이 띄웠을 때도 큰 본문을 끝까지 읽지 않게 서버에서 한 번 더 막음 (413)
     max_body_size=64 * 1024,
     docs_url="/docs" if _public_docs else None,
     redoc_url="/redoc" if _public_docs else None,
@@ -100,7 +100,7 @@ app = FastAPI(
 )
 
 # 확장의 백그라운드 서비스 워커는 host_permissions로 CORS 없이 호출하지만,
-# 팝업 등에서 직접 부를 때를 대비해 확장 출처만 허용한다.
+# 팝업 등에서 직접 부를 때를 대비해 확장 출처만 허용함
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"^chrome-extension://[a-p]{32}$",
@@ -122,13 +122,13 @@ def brands() -> list[BrandOut]:
     ]
 
 
-# 목록은 하루 한 번(sync_feeds) 바뀌는데 설치마다 하루 한 번 받아 가므로, DB를 매번 훑지 않고 10분 동안 재사용한다
+# 목록은 하루 한 번(sync_feeds) 바뀌는데 설치마다 하루 한 번 받아 가므로, DB를 매번 훑지 않고 10분 동안 재사용함
 PREFIXES_CACHE_SECONDS = 600
 
 
 @app.get("/v1/blocklist/prefixes", response_model=BlocklistPrefixes)
 def blocklist_prefixes(response: Response) -> BlocklistPrefixes:
-    """확장이 하루 한 번 받아 간다. 호스트 원문이 아니라 해시 앞부분만 준다."""
+    """확장이 하루 한 번 받아 감. 호스트 원문이 아니라 해시 앞부분만 줌"""
     response.headers["Cache-Control"] = "public, max-age=3600"
     key = services.TtlCache.key("blocklist", "prefixes")
     if (cached := services.cache.get(key)) is not None:
@@ -161,14 +161,14 @@ def check_text(
 
 @app.post("/v1/check/file", response_model=CheckFileResponse)
 def check_file(req: CheckFileRequest, _: InstallId) -> CheckFileResponse:
-    """파일 본문은 받지 않는다. 확장이 브라우저 안에서 본 특징과 SHA-256만 받는다."""
+    """파일 본문은 받지 않음. 확장이 브라우저 안에서 본 특징과 SHA-256만 받음"""
     return files.check_file(req)
 
 
 @app.post("/v1/report/identifier", response_model=ReportReceived, status_code=status.HTTP_202_ACCEPTED)
 def report_identifier(req: IdentifierReport, install_id: InstallId, request: Request) -> ReportReceived:
-    """신고 수는 돌려주지 않는다 (어떤 번호가 몇 번 신고됐는지 떠보는 데 쓰이지 않게).
-    클라이언트 IP는 Caddy가 넘긴 X-Forwarded-For를 uvicorn --proxy-headers가 풀어 준 값이다."""
+    """신고 수는 돌려주지 않음 (어떤 번호가 몇 번 신고됐는지 떠보는 데 쓰이지 않게)
+    클라이언트 IP는 Caddy가 넘긴 X-Forwarded-For를 uvicorn --proxy-headers가 풀어 준 값임"""
     client_ip = request.client.host if request.client else None
     services.reports.report_identifier(req.kind, req.value_hash, reporter_hash(install_id), network_hash(client_ip))
     return ReportReceived(received=True)

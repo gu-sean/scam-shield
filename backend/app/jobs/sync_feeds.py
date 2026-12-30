@@ -1,9 +1,9 @@
-"""피싱·악성 URL 피드를 받아 blocklist_url 테이블을 갱신한다.
+"""피싱·악성 URL 피드를 받아 blocklist_url 테이블을 갱신함
 
     uv run python -m app.jobs.sync_feeds                 # URLHAUS_AUTH_KEY로 내려받기
     uv run python -m app.jobs.sync_feeds --file a.csv    # 받아 둔 파일로 갱신 (테스트용)
 
-운영 VM의 cron이 하루 한 번 실행한다 (deploy/crontab). 보관 기간이 지난 신고도 이때 지운다.
+운영 VM의 cron이 하루 한 번 실행함 (deploy/crontab). 보관 기간이 지난 신고도 이때 지움
 """
 
 import argparse
@@ -30,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--include-offline", action="store_true", help="오프라인 URL도 넣는다")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    # httpx INFO 로그는 요청 URL을 찍는데, URLhaus는 URL 경로에 Auth-Key가 들어가므로 끈다
+    # httpx INFO 로그는 요청 URL을 찍는데, URLhaus는 URL 경로에 Auth-Key가 들어가므로 끔
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
     settings = get_settings()

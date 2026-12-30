@@ -1,22 +1,26 @@
-"""사용자 신고: 사기 계좌·전화번호 신고(B-05)와 오탐·미탐 신고(B-06).
+"""사용자 신고: 사기 계좌·전화번호 신고와 오탐·미탐 신고.
 
-- 원문은 저장하지 않는다. 계좌·번호는 확장이 만든 해시(숫자만 SHA-256), 신고 내용은 마스킹한 앞부분만 둔다.
-- 설치 ID도 그대로 두지 않고 해시로 남긴다 (같은 사람이 같은 것을 여러 번 신고했는지만 알면 된다).
+- 원문은 저장하지 않음. 계좌·번호는 확장이 만든 해시(숫자만 SHA-256), 신고 내용은 마스킹한 앞부분만 둠
+- 설치 ID도 그대로 두지 않고 해시로 남김 (같은 사람이 같은 것을 여러 번 신고했는지만 알면 됨)
 - 누군가 남의 번호를 신고해 '사기 번호'로 만드는 것을 막으려고, 서로 다른 설치 REPORT_MIN_INSTALLS곳 이상이
-  서로 다른 네트워크 REPORT_MIN_INSTALLS곳 이상에서 신고했거나, 운영자가 확인(verified)한 번호만 검사 점수에 반영한다.
-  설치 ID는 클라이언트가 만드는 값이라 혼자서도 여러 개를 지어낼 수 있으므로, 네트워크(IPv4 /24, IPv6 /48)도 센다.
-  IP 주소는 저장하지 않고 대역의 해시만 둔다.
-- 오탐·미탐 신고는 관리자 검토 대기열(status='pending')에 쌓기만 하고 블랙리스트를 자동으로 바꾸지 않는다.
+  서로 다른 네트워크 REPORT_MIN_INSTALLS곳 이상에서 신고했거나, 운영자가 확인(verified)한 번호만 검사 점수에 반영함
+  설치 ID는 클라이언트가 만드는 값이라 혼자서도 여러 개를 지어낼 수 있으므로, 네트워크(IPv4 /24, IPv6 /48)도 셈
+  IP 주소는 저장하지 않고 대역의 해시만 둠
+- 오탐·미탐 신고는 관리자 검토 대기열(status='pending')에 쌓기만 하고 블랙리스트를 자동으로 바꾸지 않음
 """
 
 from __future__ import annotations
 
 import hashlib
 import ipaddress
+import logging
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
-from psycopg_pool import ConnectionPool
+import psycopg
+from psycopg_pool import ConnectionPool, PoolTimeout
+
+log = logging.getLogger(__name__)
 
 IdentifierKind = Literal["account", "phone"]
 FeedbackKind = Literal["false_positive", "false_negative"]
@@ -25,9 +29,9 @@ FeedbackTarget = Literal["url", "text"]
 REPORT_MIN_INSTALLS = 3
 EXCERPT_CHARS = 200
 
-# 보관 기간 (개인정보처리방침과 맞춘다). 매일 sync_feeds 작업이 prune_reports로 지운다.
+# 보관 기간 (개인정보처리방침과 맞춤). 매일 sync_feeds 작업이 prune_reports로 지움
 REVIEWED_FEEDBACK_DAYS = 90  # 검토를 마친 오탐·미탐 신고
-PENDING_FEEDBACK_DAYS = 180  # 검토하지 못한 신고도 이 기간이 지나면 지운다
+PENDING_FEEDBACK_DAYS = 180  # 검토하지 못한 신고도 이 기간이 지나면 지움
 VOTE_DAYS = 365  # 번호 신고 한 표의 유효 기간 (지나면 신고 수에서 빠짐)
 
 
@@ -36,7 +40,7 @@ def reporter_hash(install_id: str) -> str:
 
 
 def network_hash(client_ip: str | None) -> str:
-    """같은 집·회사·통신사 대역에서 온 신고를 한 곳으로 센다. 주소가 아니면(테스트 등) 그 문자열 자체로 센다."""
+    """같은 집·회사·통신사 대역에서 온 신고를 한 곳으로 셈. 주소가 아니면(테스트 등) 그 문자열 자체로 셈"""
     raw = client_ip or "unknown"
     try:
         ip = ipaddress.ip_address(raw)
@@ -58,7 +62,7 @@ class FeedbackItem:
 
 class ReportStore(Protocol):
     def report_identifier(self, kind: IdentifierKind, value_hash: str, reporter: str, network: str) -> int:
-        """신고를 기록하고, 인정되는 신고 수(서로 다른 설치 수와 네트워크 수 중 작은 값)를 돌려준다."""
+        """신고를 기록하고, 인정되는 신고 수(서로 다른 설치 수와 네트워크 수 중 작은 값)를 돌려줌"""
         ...
 
     def any_reported(self, hashes: list[str]) -> bool: ...
@@ -70,7 +74,7 @@ class ReportStore(Protocol):
 
 @dataclass
 class MemoryReportStore:
-    # (종류, 해시) -> {설치 해시: 첫 신고의 네트워크 해시}. Postgres처럼 설치마다 한 표다
+    # (종류, 해시) -> {설치 해시: 첫 신고의 네트워크 해시}. Postgres처럼 설치마다 한 표
     votes: dict[tuple[str, str], dict[str, str]] = field(default_factory=dict)
     verified: set[str] = field(default_factory=set)
     feedback: list[FeedbackItem] = field(default_factory=list)
@@ -127,12 +131,16 @@ class PostgresReportStore:
     def any_reported(self, hashes: list[str]) -> bool:
         if not hashes:
             return False
-        with self.pool.connection() as conn:
-            row = conn.execute(
-                "SELECT 1 FROM reported_identifier WHERE value_hash = ANY(%s) "
-                "AND (verified OR report_count >= %s) LIMIT 1",
-                (hashes, REPORT_MIN_INSTALLS),
-            ).fetchone()
+        try:
+            with self.pool.connection() as conn:
+                row = conn.execute(
+                    "SELECT 1 FROM reported_identifier WHERE value_hash = ANY(%s) "
+                    "AND (verified OR report_count >= %s) LIMIT 1",
+                    (hashes, REPORT_MIN_INSTALLS),
+                ).fetchone()
+        except (psycopg.Error, PoolTimeout) as e:  # DB가 멈춰도 글 내용 검사는 계속함
+            log.warning("번호 신고 조회 실패: %s", type(e).__name__)
+            return False
         return row is not None
 
     def add_feedback(self, item: FeedbackItem) -> bool:
@@ -146,7 +154,7 @@ class PostgresReportStore:
 
 
 def prune_reports(pool: ConnectionPool) -> dict[str, int]:
-    """보관 기간이 지난 신고를 지우고, 번호별 신고 수를 다시 센다. 운영자가 확인한 번호는 남긴다."""
+    """보관 기간이 지난 신고를 지우고, 번호별 신고 수를 다시 셈. 운영자가 확인한 번호는 남김"""
     with pool.connection() as conn:
         feedback = conn.execute(
             "DELETE FROM feedback WHERE (status <> 'pending' AND created_at < now() - make_interval(days => %s)) "

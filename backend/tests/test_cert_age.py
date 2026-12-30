@@ -108,7 +108,7 @@ def test_strong_page_signal_warns_on_clean_address(client, code):
 def test_weak_or_unknown_page_signals_do_not_warn_alone(client):
     url = "https://small-shop.example.com/b"
     assert _codes(client, url, ["FORM_POSTS_ELSEWHERE"])[0] == "low"
-    # 주소 신호는 서버가 다시 계산하므로 보낸 대로 믿지 않는다
+    # 주소 신호는 서버가 다시 계산하므로 보낸 대로 믿지 않음
     assert _codes(client, url, ["BLOCKLIST", "TYPOSQUAT", "NOPE"]) == ("low", [])
 
 

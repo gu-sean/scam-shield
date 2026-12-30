@@ -1,4 +1,4 @@
-/** 분석 API 클라이언트. 백그라운드 서비스 워커에서만 호출한다 (host_permissions로 CORS 우회). */
+/** 분석 API 클라이언트. 백그라운드 서비스 워커에서만 호출함 (host_permissions로 CORS 우회) */
 import type { Brand } from './brands';
 import type { FileFacts } from './file';
 import type { ClientVerdict, LlmRequest } from './llm';
@@ -12,7 +12,7 @@ export interface UrlCheckResult {
   score: number;
   reasons: { code: string; message: string }[];
   official_url: string | null;
-  /** Safe Browsing 결과일 때만 채워진다. 경고에 출처와 링크를 반드시 표시해야 한다. */
+  /** Safe Browsing 결과일 때만 채워짐. 경고에 출처와 링크를 반드시 표시해야 함. */
   attribution: string[];
   advisory_url: string | null;
   learn_more_url: string | null;
@@ -48,9 +48,11 @@ export interface TextCheckResult {
   actions: string[];
   reported_identifier: boolean;
   llm_used: boolean;
+  /** 돈·정보·앱 설치 요구나 낯선 링크가 있는데 AI 판정을 받지 못함. */
+  unchecked?: boolean;
   attribution: string[];
   advisory_url: string | null;
-  /** 규칙만으로 가르기 어려운 메시지. 사용자 키가 있으면 이 질문을 LLM에 묻고 답을 다시 보낸다 */
+  /** 규칙만으로 가르기 어려운 메시지. 사용자 키가 있으면 이 질문을 LLM에 묻고 답을 다시 보냄 */
   llm_request?: LlmRequest | null;
 }
 
@@ -75,15 +77,33 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, installId: string, body?: unknown): Promise<T> {
+/** 서버가 멈췄을 때 기다리는 시간. 사이트 검사는 지나면 로컬 규칙만으로 경고함 */
+const WAIT_MS = 20_000;
+const URL_WAIT_MS = 10_000;
+
+/** 화면에 보여 줄 오류 문구: 까닭과 할 일 */
+export function errorMessage(err: unknown, online = navigator.onLine): string {
+  if (err instanceof ApiError) {
+    if (err.status === 429) return '검사 요청이 너무 많습니다. 잠시 후 다시 시도하세요.';
+    if (err.status < 500 && err.message) return err.message;
+    return '분석 서버에 문제가 생겼습니다. 잠시 후 다시 시도하세요.';
+  }
+  if (!online) return '인터넷에 연결되어 있지 않습니다. 연결을 확인하고 다시 시도하세요.';
+  if (err instanceof DOMException && err.name === 'TimeoutError')
+    return '분석 서버의 답이 너무 늦습니다. 잠시 후 다시 시도하세요.';
+  return '분석 서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요.';
+}
+
+async function request<T>(path: string, installId: string, body?: unknown, waitMs = WAIT_MS): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Install-Id': installId },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(waitMs),
   });
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, typeof detail?.detail === 'string' ? detail.detail : `HTTP ${res.status}`);
+    throw new ApiError(res.status, typeof detail?.detail === 'string' ? detail.detail : '');
   }
   return res.json() as Promise<T>;
 }
@@ -92,11 +112,12 @@ export const api = {
   brands: (installId: string) => request<Brand[]>('/v1/brands', installId),
   blocklistPrefixes: (installId: string) => request<BlocklistPrefixes>('/v1/blocklist/prefixes', installId),
   checkUrl: (installId: string, url: string, localSignals: string[]) =>
-    request<UrlCheckResult>('/v1/check/url', installId, { url, local_signals: localSignals }),
-  checkText: (installId: string, text: string, identifierHashes: string[], llmVerdict?: ClientVerdict) =>
+    request<UrlCheckResult>('/v1/check/url', installId, { url, local_signals: localSignals }, URL_WAIT_MS),
+  checkText: (installId: string, text: string, identifierHashes: string[], hiddenAddress = false, llmVerdict?: ClientVerdict) =>
     request<TextCheckResult>('/v1/check/text', installId, {
       text,
       identifier_hashes: identifierHashes,
+      ...(hiddenAddress ? { hidden_address: true } : {}),
       ...(llmVerdict ? { llm_verdict: llmVerdict } : {}),
     }),
   checkFile: (installId: string, facts: FileFacts) => request<FileCheckResult>('/v1/check/file', installId, facts),

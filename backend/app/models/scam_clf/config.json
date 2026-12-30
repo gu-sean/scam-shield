@@ -1,0 +1,7 @@
+{
+  "labels": [
+    "normal",
+    "scam"
+  ],
+  "normalize": "rule_view"
+}

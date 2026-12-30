@@ -21,7 +21,7 @@ def _reset_state():
     services.case_search = services.CaseSearch()
     services.llm_judge = NoJudge()
     services.classifier_wide = False
-    services.classifier = None  # 자체 분류 모델은 tests/test_classifier.py에서 따로 본다
+    services.classifier = None  # 자체 분류 모델은 tests/test_classifier.py에서 따로 봄
     services.reports = MemoryReportStore()
     services.sightings = MemorySightingStore()
     services.malware_bazaar = None

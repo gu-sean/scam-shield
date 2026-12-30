@@ -1,7 +1,7 @@
-"""보도자료 본문을 검색 단위(청크)로 나누고, 청크마다 사기 유형을 붙인다.
+"""보도자료 본문을 검색 단위(청크)로 나누고, 청크마다 사기 유형을 붙임
 
-정부 보도자료는 "□ (피해 유형) ..." 같은 네모 머리표로 문단이 나뉘므로 그 경계에서 자른다.
-사기 수법 설명이 없는 문단(담당자 연락처, 행사 안내 등)은 버린다.
+정부 보도자료는 "□ (피해 유형) ..." 같은 네모 머리표로 문단이 나뉘므로 그 경계에서 자름
+사기 수법 설명이 없는 문단(담당자 연락처, 행사 안내 등)은 버림
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from app.schemas import ScamType
 MIN_CHARS = 120
 MAX_CHARS = 700
 
-# 절 제목: "Ⅱ. 주요 내용", "2 가족을 사칭한 ..." (이 경계를 넘어 합치지 않는다)
+# 절 제목: "Ⅱ. 주요 내용", "2 가족을 사칭한 ..." (이 경계를 넘어 합치지 않음)
 _SECTION_START = re.compile(r"\n(?=\s*(?:[Ⅰ-Ⅹ]\.|\d{1,2}\s{1,3}[^\d\s.]))")
 # 절 안의 문단 머리표: □ ■ ① ❶
 _BLOCK_START = re.compile(r"\n(?=\s*(?:[□■▣◼]|[①-⑳❶-❿]))")
@@ -27,7 +27,7 @@ _BOILERPLATE = re.compile(
     r"담당 부서|담당자|책임자|문의\s*:|☎\s*\d|공공누리|저작권|무단 전재|배포 \d{4}|보도시점|붙임\s*\d|\.go\.kr\b"
 )
 
-# 유형별 수법 단서. 개수가 많은 쪽으로 분류한다.
+# 유형별 수법 단서. 개수가 많은 쪽으로 분류함
 TYPE_KEYWORDS: dict[ScamType, tuple[str, ...]] = {
     "secondhand": (
         "중고거래",
@@ -107,7 +107,7 @@ def clean_text(text: str) -> str:
 
 
 def classify(text: str) -> ScamType | None:
-    """사기 단서가 없는 문단(플랫폼 정책, 직거래 장터 등)은 유형 단어가 있어도 사례로 보지 않는다."""
+    """사기 단서가 없는 문단(플랫폼 정책, 직거래 장터 등)은 유형 단어가 있어도 사례로 보지 않음"""
     if not FRAUD_CUE.search(text):
         return None
     counts = {t: sum(text.count(k) for k in kws) for t, kws in TYPE_KEYWORDS.items()}
@@ -134,7 +134,7 @@ def _split_long(block: str) -> list[str]:
 
 
 def _merge_short(blocks: list[str]) -> list[str]:
-    """짧은 문단은 다음 문단과 합친다 (절 제목 + 첫 문단, 한 줄짜리 문단)."""
+    """짧은 문단은 다음 문단과 합침 (절 제목 + 첫 문단, 한 줄짜리 문단)"""
     merged: list[str] = []
     buf = ""
     for block in blocks:
@@ -151,7 +151,7 @@ def _merge_short(blocks: list[str]) -> list[str]:
 
 
 def split_chunks(text: str) -> list[Chunk]:
-    """절(번호 제목) 단위로 먼저 나누고, 절 안에서 □ 문단을 묶는다. 절 경계를 넘어 합치지 않는다."""
+    """절(번호 제목) 단위로 먼저 나누고, 절 안에서 □ 문단을 묶음. 절 경계를 넘어 합치지 않음"""
     chunks: list[Chunk] = []
     for section in _SECTION_START.split("\n" + clean_text(text)):
         blocks = [b.strip() for b in _BLOCK_START.split("\n" + section) if b.strip()]

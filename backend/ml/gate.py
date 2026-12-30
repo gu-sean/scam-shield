@@ -1,17 +1,17 @@
-"""배포 전 관문: 새 모델이 지금 모델보다 나빠지지 않았는지 고정 평가 묶음으로 잰다.
+"""배포 전 관문: 새 모델이 지금 모델보다 나빠지지 않았는지 고정 평가 묶음으로 잼
 
     uv run python ml/gate.py --candidate ml/data/cand_xxx [--quick]
 
-- 묶음: 새 문장 1·2 (ml/fresh_test*.tsv), 우회 문장 (새 문장 1을 기호·띄어쓰기로 비튼 것),
+- 묶음: 새 문장 1·2·3·4·5 (ml/fresh_test*.tsv), 우회 문장 (새 문장 1을 기호·띄어쓰기로 비튼 것),
   합성 대화 (ml/eval_conversation.py),
   신고 평가분 (eval/reported.tsv의 학습 안 한 반쪽, 있으면), 공개 데이터 test 사기·스팸 (ml/data/korean_message,
   --quick이면 건너뜀. 모델 하나에 약 15분)
 - 판정은 서버 설정 그대로(규칙 + 모델, 0점 메시지까지). LLM은 끈 채로
-- 잡음: '주의' 이상. 스팸 묶음은 '광고·스팸 같음' 안내도 잡은 것으로 센다 (스팸은 위험도를 올리지 않으므로)
+- 잡음: '주의' 이상. 스팸 묶음은 '광고·스팸 같음' 안내도 잡은 것으로 셈 (스팸은 위험도를 올리지 않으므로)
 - 오탐: 정상 문장이 '주의' 이상. 정상에 붙은 스팸 안내는 따로 세어 보여 줌
 - 묶음마다 재현율이 2%p 넘게 줄거나 오탐이 0.5%p 넘게 늘면 실패 (종료 코드 1)
-- 결과는 모델 파일 해시별로 ml/data/gate_cache.json에 남겨 같은 모델을 다시 재지 않는다
-- 통과해도 VM 컨테이너 안에서 확률이 같은지는 deploy/check_model.ps1로 따로 본다 (upload.ps1이 자동으로 부름)
+- 결과는 모델 파일 해시별로 ml/data/gate_cache.json에 남겨 같은 모델을 다시 재지 않음
+- 통과해도 VM 컨테이너 안에서 확률이 같은지는 deploy/check_model.ps1로 따로 봄 (upload.ps1이 자동으로 부름)
 """
 
 import argparse
@@ -39,7 +39,7 @@ MAX_RECALL_DROP = 0.02
 MAX_FPR_RISE = 0.005
 CACHE = ROOT / "ml" / "data" / "gate_cache.json"
 REPORTED = ROOT / "eval" / "reported.tsv"
-VERSION = "v2"  # 재는 방식이 바뀌면 올린다 (캐시를 새로 채움)
+VERSION = "v11"  # 재는 방식이 바뀌면 올림 (캐시를 새로 채움)
 
 Row = tuple[int, str]
 
@@ -62,6 +62,9 @@ def suites(quick: bool) -> dict[str, tuple[list[Row], bool]]:
     out: dict[str, tuple[list[Row], bool]] = {
         "새 문장 1": (fresh1, False),
         "새 문장 2": ([(y, t) for y, _, t in load_fresh(ROOT / "ml" / "fresh_test2.tsv")], False),
+        "새 문장 3": ([(y, t) for y, _, t in load_fresh(ROOT / "ml" / "fresh_test3.tsv")], False),
+        "새 문장 4": ([(y, t) for y, _, t in load_fresh(ROOT / "ml" / "fresh_test4.tsv")], False),
+        "새 문장 5": ([(y, t) for y, _, t in load_fresh(ROOT / "ml" / "fresh_test5.tsv")], False),
         "우회 문장": ([(y, perturb(t, rnd)) for y, t in fresh1], False),
         "합성 대화": ([(y, t) for y, _, t in conversations()], False),
     }
@@ -70,7 +73,7 @@ def suites(quick: bool) -> dict[str, tuple[list[Row], bool]]:
 
         # 학습에 넣지 않은 반쪽만 (train_classifier.load가 test 쪽을 뺌)
         rows = [(y, t) for y, _, t in load_fresh(REPORTED) if split_of(t) == "test"]
-        if rows and 0 < sum(y for y, _ in rows) < len(rows):  # 사기·정상이 둘 다 있어야 잰다
+        if rows and 0 < sum(y for y, _ in rows) < len(rows):  # 사기·정상이 둘 다 있어야 측정함
             out["신고 평가분"] = (rows, False)
     if not quick:
         from external import KOREAN_MESSAGE, fraud_like, korean_message

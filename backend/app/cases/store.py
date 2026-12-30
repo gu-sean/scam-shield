@@ -36,7 +36,7 @@ class ChunkHit:
 
 
 def fingerprint(text: str) -> str:
-    """공백·기호를 뺀 본문 해시. 여러 부처가 같은 보도자료를 올린 경우를 걸러낸다."""
+    """공백·기호를 뺀 본문 해시. 여러 부처가 같은 보도자료를 올린 경우를 걸러냄"""
     return hashlib.sha256(re.sub(r"[\W_]+", "", text).encode()).hexdigest()
 
 

@@ -23,7 +23,7 @@ PHONE = "010-9876-5432"
 
 
 def client_for(n: int, net: int | None = None) -> TestClient:
-    """설치 n번. 기본으로 설치마다 다른 /24 네트워크(10.0.n.0/24)에서 접속한다."""
+    """설치 n번. 기본으로 설치마다 다른 /24 네트워크(10.0.n.0/24)에서 접속함"""
     net = n if net is None else net
     return TestClient(app, headers={"X-Install-Id": f"test-install-{n:04d}"}, client=(f"10.0.{net}.5", 50000))
 
@@ -51,7 +51,7 @@ def test_identifier_counts_only_after_distinct_installs():
 
 
 def test_many_installs_from_one_network_count_once():
-    """설치 ID는 지어낼 수 있으므로, 한 네트워크에서 온 신고는 설치가 몇 개든 한 곳으로 센다."""
+    """설치 ID는 지어낼 수 있으므로, 한 네트워크에서 온 신고는 설치가 몇 개든 한 곳으로 셈"""
     for n in range(REPORT_MIN_INSTALLS + 2):
         report(client_for(n, net=1))
     services.cache.clear()
@@ -72,7 +72,7 @@ def test_memory_store_needs_distinct_installs_and_networks():
     for r in ("r1", "r2", "r3"):
         store.report_identifier("phone", h, r, "same-net")
     assert not store.any_reported([h])  # 설치 3곳, 네트워크 1곳
-    store.report_identifier("phone", h, "r1", "net-2")  # 이미 신고한 설치가 네트워크만 바꿔도 새 표가 아니다
+    store.report_identifier("phone", h, "r1", "net-2")  # 이미 신고한 설치가 네트워크만 바꿔도 새 표가 아님
     store.report_identifier("phone", h, "r4", "net-2")
     assert not store.any_reported([h])  # 네트워크 2곳
     assert store.report_identifier("phone", h, "r5", "net-3") == 3

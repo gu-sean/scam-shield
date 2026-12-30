@@ -1,7 +1,7 @@
 /**
  * 사용자 자신의 LLM 키로 하는 정밀 판정. 서버는 규칙으로 가르기 어려운 메시지일 때 질문(llm_request)만 돌려주고,
- * 백그라운드가 이 질문을 사용자가 고른 곳(Gemini·Groq)에 직접 묻는다. 키는 이 기기의 storage.local에만 있고
- * 우리 서버로는 보내지 않는다. 묻는 글은 서버와 같은 마스킹한 본문이다.
+ * 백그라운드가 이 질문을 사용자가 고른 곳(Gemini·Groq)에 직접 물음. 키는 이 기기의 storage.local에만 있고
+ * 우리 서버로는 보내지 않음. 묻는 글은 서버와 같은 마스킹한 본문임
  */
 import { browser } from 'wxt/browser';
 
@@ -30,7 +30,8 @@ interface ProviderInfo {
   origin: string;
   defaultModel: string;
   keyUrl: string;
-  keyHint: string;
+  /** 키를 만드는 곳 */
+  keySite: string;
 }
 
 export const PROVIDERS: Record<LlmProvider, ProviderInfo> = {
@@ -40,7 +41,7 @@ export const PROVIDERS: Record<LlmProvider, ProviderInfo> = {
     origin: 'https://generativelanguage.googleapis.com/*',
     defaultModel: 'gemini-3.5-flash-lite',
     keyUrl: 'https://aistudio.google.com/apikey',
-    keyHint: 'Google AI Studio에서 무료로 만들 수 있습니다',
+    keySite: 'Google AI Studio',
   },
   groq: {
     name: 'Groq',
@@ -48,7 +49,7 @@ export const PROVIDERS: Record<LlmProvider, ProviderInfo> = {
     origin: 'https://api.groq.com/*',
     defaultModel: 'openai/gpt-oss-20b',
     keyUrl: 'https://console.groq.com/keys',
-    keyHint: 'Groq 콘솔에서 무료로 만들 수 있습니다',
+    keySite: 'Groq 콘솔',
   },
 };
 
@@ -89,7 +90,7 @@ export function parseVerdict(raw: unknown): ClientVerdict {
   }
 }
 
-/** Gemini responseSchema는 OpenAPI 부분집합이다: 대문자 type, additionalProperties 없음 (서버 app/llm.py와 같음) */
+/** Gemini responseSchema는 OpenAPI 부분집합임: 대문자 type, additionalProperties 없음 (서버 app/llm.py와 같음) */
 export function geminiSchema(schema: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {
     type: String(schema.type).toUpperCase(),
@@ -168,7 +169,7 @@ export async function askLlm(config: LlmConfig, req: LlmRequest): Promise<Client
   return parseVerdict(data.choices?.[0]?.message?.content);
 }
 
-/** 연결 시험용 짧은 질문. 키·모델이 맞으면 형식에 맞는 판정이 돌아온다. */
+/** 연결 시험용 짧은 질문. 키·모델이 맞으면 형식에 맞는 판정이 돌아옴. */
 export const TEST_REQUEST: LlmRequest = {
   system:
     '메시지가 사기인지 판정해 verdict(scam·normal·unsure), scam_type, reason(한국어 한 문장)을 JSON으로 답하세요.',

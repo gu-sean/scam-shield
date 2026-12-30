@@ -1,5 +1,5 @@
-# 푸시·PR마다 백엔드(ruff, pytest + Postgres)와 확장(tsc, vitest, build), 실제 크롬 E2E를 검사한다.
-# 외부 API 키는 쓰지 않는다: 테스트는 모의 응답으로 돌고, 평가셋 회귀 테스트(오탐 0건)도 여기서 함께 돈다.
+# 푸시·PR마다 백엔드(ruff, pytest + Postgres)와 확장(tsc, vitest, build), 실제 크롬 E2E를 검사함
+# 외부 API 키는 쓰지 않음: 테스트는 모의 응답으로 돌고, 평가셋 회귀 테스트(오탐 0건)도 여기서 함께 돔
 name: ci
 
 on:
@@ -62,14 +62,14 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: extension/package-lock.json
-      # 딸려 오는 onnxruntime-node의 설치 스크립트가 쓰지 않는 GPU 파일(수백 MB)을 받지 않게 한다
+      # 딸려 오는 onnxruntime-node의 설치 스크립트가 쓰지 않는 GPU 파일(수백 MB)을 받지 않게 함
       - run: npm ci --ignore-scripts && npx wxt prepare
       - run: npm run compile
       - run: npm test
       - run: npm run build
 
-  # 빌드한 확장을 실제 크롬(헤드리스)에 올려 경고창·팝업 검사를 끝까지 확인한다.
-  # API는 DB·키 없이 규칙만으로 띄운다 (러너에 기본으로 깔린 google-chrome 사용).
+  # 빌드한 확장을 실제 크롬(헤드리스)에 올려 경고창·팝업 검사를 끝까지 확인함
+  # API는 DB·키 없이 규칙만으로 띄움 (러너에 기본으로 깔린 google-chrome 사용).
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -86,18 +86,20 @@ jobs:
         env:
           DATABASE_URL: ""
           DOMAIN_AGE_LOOKUP: "false"
+          RATE_LIMIT_PER_MINUTE: "200" # 시험은 1분에 20건 넘게 검사함
+          RATE_LIMIT_IP_PER_MINUTE: "1000"
         run: |
           uv sync --frozen
-          # uv run으로 띄우면 uv 캐시 잠금을 쥐고 있어 작업 정리(캐시 정리)가 5분 기다리다 실패한다
+          # uv run으로 띄우면 uv 캐시 잠금을 쥐고 있어 작업 정리(캐시 정리)가 5분 기다리다 실패함
           nohup .venv/bin/uvicorn app.main:app --port 8000 > ../api.log 2>&1 &
       - name: Build extension
         working-directory: extension
         env:
-          VITE_E2E: "1" # 시험용 장터 주소(listing.localhost)를 알아보는 빌드. 배포 빌드에는 없다
+          VITE_E2E: "1" # 시험용 장터 주소(listing.localhost)를 알아보는 빌드. 배포 빌드에는 없음
         run: |
           npm ci --ignore-scripts && npx wxt prepare
           npm run build
-      - name: Korean font # 사진 검사 시험이 한글 화면을 찍어 읽는다
+      - name: Korean font # 사진 검사 시험이 한글 화면을 찍어 읽음
         run: sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk
       - name: E2E
         working-directory: extension

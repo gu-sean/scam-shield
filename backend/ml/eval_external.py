@@ -1,8 +1,8 @@
-"""공개 평가 데이터(meal-bbang/Korean_message, 학습에 쓰지 않음)로 분류 모델과 최종 판정을 잰다.
+"""공개 평가 데이터(meal-bbang/Korean_message, 학습에 쓰지 않음)로 분류 모델과 최종 판정을 잼
 
     uv run python ml/eval_external.py [--split dev|test] [--model 모델폴더] [--show]
 
-dev는 모델·설정을 고를 때, test는 마지막 보고 때만 본다 (ml/external.py).
+dev는 모델·설정을 고를 때, test는 마지막 보고 때만 봄 (ml/external.py)
 """
 
 import argparse

@@ -1,8 +1,8 @@
 """대한민국 정책브리핑(korea.kr) 보도자료 수집.
 
-- 정부 부처 보도자료를 전재한 곳으로, 텍스트는 공공누리 제1유형(출처표시)이다. 페이지마다 표시를 확인한다.
-- 본문은 문서 뷰어가 암호화해 보여주므로, 첨부된 PDF 원문에서 텍스트를 뽑는다.
-- robots.txt는 일반 수집기에 보도자료 경로를 허용한다. 요청 사이에 간격을 둔다.
+- 정부 부처 보도자료를 전재한 곳으로, 텍스트는 공공누리 제1유형(출처표시)임. 페이지마다 표시를 확인함
+- 본문은 문서 뷰어가 암호화해 보여주므로, 첨부된 PDF 원문에서 텍스트를 뽑음
+- robots.txt는 일반 수집기에 보도자료 경로를 허용함. 요청 사이에 간격을 둠
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ LICENSE_KOGL1 = "KOGL-1"  # 공공누리 제1유형: 출처표시
 SOURCE_SITE = "정책브리핑"
 REQUEST_GAP_SECONDS = 1.0
 
-# 제목에 이 단어가 없으면 사기 사례 문서가 아니라고 본다 (인사, 예산 등 제외)
+# 제목에 이 단어가 없으면 사기 사례 문서가 아니라고 봄 (인사, 예산 등 제외)
 RELEVANT_TITLE = re.compile(r"피싱|스미싱|사기|사칭|불법스팸|큐싱")
 
 log = logging.getLogger(__name__)
@@ -59,7 +59,7 @@ def view_url(news_id: str) -> str:
 
 
 def parse_list(page_html: str) -> list[ListItem]:
-    """목록 링크 안에는 제목과 요약이 함께 있다. 제목은 <strong> 또는 첫 줄이다."""
+    """목록 링크 안에는 제목과 요약이 함께 있음. 제목은 <strong> 또는 첫 줄임"""
     items: dict[str, ListItem] = {}
     for news_id, inner in re.findall(r"pressReleaseView\.do\?newsId=(\d+)[^>]*>(.*?)</a>", page_html, re.S):
         strong = re.search(r"<strong[^>]*>(.*?)</strong>", inner, re.S)
@@ -115,7 +115,7 @@ class KoreaKrClient:
         return parse_list(resp.text)
 
     def fetch(self, news_id: str) -> Release | None:
-        """1유형 표시가 없거나 PDF 원문이 없으면 None (저장하지 않는다)."""
+        """1유형 표시가 없거나 PDF 원문이 없으면 None (저장하지 않음)"""
         page = self._get(VIEW_URL, {"newsId": news_id}).text
         title, agency, published, kogl1, file_ids = parse_view(page)
         if not kogl1:

@@ -1,7 +1,7 @@
-# 운영 VM의 cron에 넣는다 (crontab -e 로 열어 붙여 넣고, 경로를 코드를 둔 곳으로 바꾼다).
-# 아래 시각은 VM이 UTC 시간대일 때 기준이다 (Oracle 우분투 기본값). 한국 시각으로는
+# 운영 VM의 cron에 넣음 (crontab -e 로 열어 붙여 넣고, 경로를 코드를 둔 곳으로 바꿈).
+# 아래 시각은 VM이 UTC 시간대일 때 기준임 (Oracle 우분투 기본값). 한국 시각으로는
 #   URL 목록 매일 03:17, 사례 수집 매주 월 04:40, DB 백업 매일 02:05, 상태 점검 10분마다 (경고는 status.log에서 '경고'로 찾음)
-# 결과는 deploy/logs/ 에 남는다. 실패하면 그 파일을 보면 된다.
+# 결과는 deploy/logs/ 에 남음. 실패하면 그 파일을 보면 됨
 SHELL=/bin/sh
 APP=/home/ubuntu/scam-shield
 

@@ -1,10 +1,11 @@
-"""요청량 제한 (B-08): 설치 ID 기준과 접속 IP 기준을 함께 건다.
+"""요청량 제한: 설치 ID 기준과 접속 IP 기준을 함께 적용
 
-설치 ID는 확장이 만드는 값이라, 요청마다 새 ID를 지어내면 설치 기준 제한만으로는 막지 못한다.
-그래서 IP마다 더 넉넉한 한도를 하나 더 둔다. 서버 한 대 기준 메모리 구현이며,
-여러 대로 늘리면 DB나 Redis로 옮긴다.
+설치 ID는 확장이 만드는 값이라, 요청마다 새 ID를 지어내면 설치 기준 제한만으로는 막지 못함
+그래서 IP마다 더 넉넉한 한도를 하나 더 둠. 서버 한 대 기준 메모리 구현이며,
+여러 대로 늘리면 DB나 Redis로 옮김
 """
 
+import ipaddress
 import threading
 import time
 from collections import defaultdict, deque
@@ -17,14 +18,14 @@ from app.config import Settings, get_settings
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 DAY = 86_400
-SWEEP_EVERY = 1_000  # 이만큼 검사할 때마다 하루 넘게 요청이 없던 키를 지운다 (지어낸 ID가 메모리에 쌓이지 않게)
+SWEEP_EVERY = 1_000  # 이만큼 검사할 때마다 하루 넘게 요청이 없던 키를 지움 (지어낸 ID가 메모리에 쌓이지 않게)
 
 
 class RateLimiter:
-    """키마다 최근 1분·하루 요청 시각을 따로 담아, 검사 한 번이 쌓인 요청 수와 상관없이 짧게 끝나게 한다.
+    """키마다 최근 1분·하루 요청 시각을 따로 담아, 검사 한 번이 쌓인 요청 수와 상관없이 짧게 끝나게 함
 
-    FastAPI는 동기 의존성을 스레드 풀에서 돌리므로 여러 스레드가 동시에 부른다. 잠금 하나로 감싼다
-    (없으면 부하에서 "deque mutated during iteration"으로 500이 났다).
+    FastAPI는 동기 의존성을 스레드 풀에서 돌리므로 여러 스레드가 동시에 부름. 잠금 하나로 감쌈
+    (없으면 부하에서 "deque mutated during iteration"으로 500이 났음)
     """
 
     def __init__(self) -> None:
@@ -75,14 +76,25 @@ limiter = RateLimiter()
 TOO_MANY = "요청이 너무 많습니다. 잠시 후 다시 시도하세요."
 
 
+def ip_key(client_ip: str) -> str:
+    """IPv6는 한 집·한 휴대폰이 /64 대역을 통째로 받아 주소를 마음대로 바꿀 수 있으므로 대역으로 셈"""
+    try:
+        ip = ipaddress.ip_address(client_ip)
+    except ValueError:
+        return client_ip
+    if ip.version == 4:
+        return client_ip
+    return str(ip.ipv4_mapped or ipaddress.ip_network(f"{ip}/64", strict=False))
+
+
 def require_install_id(
     x_install_id: Annotated[str, Header(min_length=8, max_length=64)],
     request: Request,
     settings: SettingsDep,
 ) -> str:
     client_ip = request.client.host if request.client else "unknown"
-    # IP 한도를 먼저 본다: 막힌 IP가 지어낸 설치 ID로 설치별 기록을 늘리지 못하게
-    if not limiter.check(f"ip:{client_ip}", settings.rate_limit_ip_per_minute, settings.rate_limit_ip_per_day):
+    # IP 한도를 먼저 봄: 막힌 IP가 지어낸 설치 ID로 설치별 기록을 늘리지 못하게
+    if not limiter.check(f"ip:{ip_key(client_ip)}", settings.rate_limit_ip_per_minute, settings.rate_limit_ip_per_day):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, TOO_MANY)
     if not limiter.check(f"install:{x_install_id}", settings.rate_limit_per_minute, settings.rate_limit_per_day):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, TOO_MANY)

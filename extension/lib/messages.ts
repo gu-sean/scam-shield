@@ -1,14 +1,32 @@
 /** 콘텐츠 스크립트·팝업 ↔ 백그라운드 메시지 형식 */
 import type { LocalSignal } from './domain';
-import type { FeedbackKind, FileCheckResult, TextCheckResult, UrlCheckResult } from './api';
+import type { FeedbackKind, FileCheckResult, Risk, TextCheckResult, UrlCheckResult } from './api';
 import type { FileFacts } from './file';
+import type { Situation } from './help';
+import type { LinkOutcome, TextLink } from './link';
 import type { Identifier } from './mask';
 
 export type Message =
   | { type: 'check-url'; url: string; localSignals: LocalSignal['code'][] }
-  | { type: 'check-text'; text: string }
-  /** 이름은 이 브라우저의 검사 기록에만 쓴다. 서버로는 facts만 보낸다 */
+  /** keep: 팝업이 도중에 닫혀도 결과를 남겨 둠 (lib/kept.ts) */
+  /** listing: 중고거래 판매 글 (lib/listing.ts forListing) */
+  | { type: 'check-text'; text: string; keep?: boolean; listing?: boolean }
+  /** 들어가지 않고 주소만 검사함. keep: 팝업에 붙여넣은 글 (위와 같음) */
+  | { type: 'check-link'; url: string; keep?: string }
+  /** 이름은 이 브라우저의 검사 기록에만 씀. 서버로는 facts만 보냄 */
   | { type: 'check-file'; name: string; facts: FileFacts }
+  /** 이 페이지의 위험도. 검사하지 않았으면 null (lib/site.ts) */
+  | { type: 'ping' }
+  /** 이 탭의 방패 아이콘 표시. low면 지움 */
+  | { type: 'mark-tab'; risk: Risk }
+  /** 닫은 사이트 경고를 다시 띄움 */
+  | { type: 'show-warning' }
+  /** 우클릭 검사의 답을 기다리는 동안 */
+  | { type: 'show-busy'; link?: boolean }
+  /** 링크 우클릭 검사의 결과 */
+  | { type: 'show-link-result'; outcome: LinkOutcome }
+  /** 페이지 위 창에서 '이미 피해를 봤다면'을 눌렀을 때. 콘텐츠 스크립트는 확장 화면을 직접 열 수 없음 */
+  | { type: 'open-help'; situation: Situation }
   | { type: 'show-text-result'; outcome: TextCheckOutcome }
   | { type: 'send-feedback'; kind: FeedbackKind; target: 'url' | 'text'; input: string }
   | { type: 'report-identifiers'; identifiers: Identifier[] }
@@ -17,12 +35,15 @@ export type Message =
 export type Reply<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export type CheckUrlReply = Reply<UrlCheckResult>;
-/** 텍스트 검사 결과와, 신고할 때 쓸 마스킹한 본문·번호 해시 (원문은 들고 다니지 않는다) */
+export type CheckLinkReply = Reply<LinkOutcome>;
+/** 텍스트 검사 결과와, 신고할 때 쓸 마스킹한 본문·번호 해시 (원문은 들고 다니지 않음) */
 export interface TextCheckOutcome {
   result: TextCheckResult;
-  /** 내 AI 키로 정밀 판정을 하려다 실패한 까닭 (한도 초과·키 오류). 판정은 규칙 결과 그대로다 */
+  /** 내 AI 키로 정밀 판정을 하려다 실패한 까닭 (한도 초과·키 오류). 판정은 규칙 결과 그대로 */
   llmError?: string;
   masked: string;
+  /** 글 속 링크가 실제로 가는 곳 */
+  links: TextLink[];
   identifiers: Identifier[];
 }
 

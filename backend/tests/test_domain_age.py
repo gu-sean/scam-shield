@@ -1,10 +1,12 @@
-"""RDAP 도메인 생성일 조회 (실제 네트워크 대신 MockTransport)."""
+"""RDAP 도메인 생성일 조회 (실제 네트워크 대신 MockTransport)"""
 
+import threading
+import time
 from datetime import UTC, datetime
 
 import httpx
 
-from app import services
+from app import pipeline, services
 from app.domain_age import BOOTSTRAP_URL, RdapDomainAge, parse_bootstrap, parse_registration
 
 NOW = datetime(2026, 12, 6, tzinfo=UTC).timestamp()
@@ -88,6 +90,77 @@ def test_rdap_domain_normalizes_and_rejects_odd_hosts():
     from app.domain_age import rdap_domain
 
     assert rdap_domain("Example.COM") == "example.com"
-    assert rdap_domain("한국.kr") == "xn--3e0b707e.kr"  # 한글 도메인도 조회한다
+    assert rdap_domain("한국.kr") == "xn--3e0b707e.kr"  # 한글 도메인도 조회함
     for odd in ("a%2f..%2fx.com", "a/b.com", "a?b.com", "com", ""):
         assert rdap_domain(odd) is None, odd
+
+
+class SlowAge:
+    """등록기관 서버가 늦게 답하는 상황"""
+
+    def __init__(self) -> None:
+        self.release = threading.Event()
+        self.asked: list[str] = []
+
+    def registered_at(self, host: str) -> datetime:
+        self.asked.append(host)
+        self.release.wait(10)
+        return datetime(2026, 11, 30, tzinfo=UTC)
+
+    def is_recent(self, registered: datetime | None) -> bool:
+        return registered is not None
+
+
+def test_slow_registries_share_one_time_limit(client, monkeypatch):
+    monkeypatch.setattr(pipeline, "AGE_WAIT_SECONDS", 0.3)
+    services.domain_age = slow = SlowAge()
+    text = {"text": "확인 https://a-one.top/1 https://b-two.top/2 https://c-three.top/3"}
+    began = time.monotonic()
+    first = client.post("/v1/check/text", json=text).json()
+    took = time.monotonic() - began
+    jobs = list(pipeline._age_jobs.values())
+    assert sorted(slow.asked) == ["a-one.top", "b-two.top", "c-three.top"]  # 한꺼번에 물음
+    slow.release.set()
+    for job in jobs:
+        job.result(timeout=5)
+    assert took < 0.8  # 링크마다 따로 기다리면 0.9초를 넘음
+    services.cache.clear()  # 1분 캐시가 끝난 뒤
+    assert client.post("/v1/check/text", json=text).json()["score"] > first["score"]
+
+
+def test_late_answer_is_cached_only_briefly():
+    assert pipeline.result_ttl({}, [], late=True) == pipeline.PENDING_TTL
+    assert pipeline.result_ttl({}, []) is None
+
+
+def test_too_many_waiting_lookups_are_skipped(monkeypatch):
+    monkeypatch.setattr(pipeline, "MAX_AGE_JOBS", 0)
+    services.domain_age = SlowAge()
+    jobs = pipeline.start_age_lookups(["https://a-one.top/"])
+    assert pipeline.age_reasons(jobs, time.monotonic() + 1) == ({}, True)
+    assert services.domain_age.asked == []
+
+
+def test_warning_is_not_delayed_when_age_cannot_change_it(client, monkeypatch):
+    monkeypatch.setattr(pipeline, "AGE_WAIT_SECONDS", 1.5)
+    monkeypatch.setattr(pipeline, "AGE_GRACE_SECONDS", 0.05)
+    services.domain_age = slow = SlowAge()
+
+    def timed(url: str) -> tuple[float, str]:
+        began = time.monotonic()
+        risk = client.post("/v1/check/url", json={"url": url}).json()["risk"]
+        return time.monotonic() - began, risk
+
+    took, risk = timed("https://paypal-verify.com/")  # 이름만으로 '주의'
+    assert risk == "caution" and took < 1.0
+    slow.release.set()
+
+
+def test_age_is_waited_for_when_it_can_change_the_risk(client, monkeypatch):
+    monkeypatch.setattr(pipeline, "AGE_GRACE_SECONDS", 0.0)
+    services.domain_age = slow = SlowAge()
+    threading.Timer(0.3, slow.release.set).start()
+    url = "https://plain-name.top/"
+    # 페이지 신호 20점 + 생성일 20점 = '주의'
+    body = client.post("/v1/check/url", json={"url": url, "local_signals": ["FORM_POSTS_ELSEWHERE"]}).json()
+    assert "NEW_DOMAIN" in [r["code"] for r in body["reasons"]]

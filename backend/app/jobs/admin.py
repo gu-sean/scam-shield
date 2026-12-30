@@ -8,9 +8,9 @@
     uv run python -m app.jobs.admin blocklist add https://fake-bank.example
     uv run python -m app.jobs.admin blocklist remove https://fake-bank.example
 
-- 텍스트 신고를 승인하면 마스킹된 본문을 eval/reported.tsv에 라벨과 함께 남겨 평가셋으로 쓴다.
-  오탐 신고의 라벨은 normal이다.
-- 번호는 이 컴퓨터에서 해시로 바꿔 조회한다. 원래 번호는 DB에 보내지 않는다.
+- 텍스트 신고를 승인하면 마스킹된 본문을 eval/reported.tsv에 라벨과 함께 남겨 평가셋으로 씀
+  오탐 신고의 라벨은 normal임
+- 번호는 이 컴퓨터에서 해시로 바꿔 조회함. 원래 번호는 DB에 보내지 않음
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ def list_feedback(pool: ConnectionPool, status: str = "pending", limit: int = 20
 def review_feedback(
     pool: ConnectionPool, feedback_id: int, accept: bool, label: str | None = None, out: Path = REPORTED_FILE
 ) -> FeedbackRow:
-    """승인한 텍스트 신고는 평가셋 파일에 한 줄 추가한다. 미탐 승인에는 사기 유형 라벨이 필요하다."""
+    """승인한 텍스트 신고는 평가셋 파일에 한 줄 추가함. 미탐 승인에는 사기 유형 라벨이 필요함"""
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT id, kind, target, coalesce(masked_excerpt, ''), status, to_char(created_at, 'YYYY-MM-DD HH24:MI') "
@@ -93,7 +93,7 @@ def review_feedback(
 
 
 def append_example(path: Path, label: str, text: str) -> None:
-    line = " ".join(text.split())  # 탭·줄바꿈이 있으면 TSV가 깨진다
+    line = " ".join(text.split())  # 탭·줄바꿈이 있으면 TSV가 깨짐
     if not line:
         return
     if not path.exists():

@@ -1,10 +1,10 @@
 """법제처 찾기 쉬운 생활법령(easylaw.go.kr)의 사기 관련 주제 수집.
 
-- 저작권 정책: 생활법령은 "영리 목적의 이용을 포함하여 자유로운 활용이 보장"된다 (제3자 저작물 제외).
+- 저작권 정책: 생활법령은 "영리 목적의 이용을 포함하여 자유로운 활용이 보장"됨 (제3자 저작물 제외)
   https://www.easylaw.go.kr/CSP/csp0/introPolicy/getCopyright.do
-- robots.txt는 일반 수집기에 이 경로를 허용한다. 요청 사이에 간격을 둔다.
-- 본문은 정적 파일 /CSA/template/hwp/csm/{주제}/{a-b-c-d}/parsed/content.view.html 에 있다.
-  번호 체계가 목차와 1:1로 맞지 않아, 목차의 범위 안에서 조합을 시도하고 없는 번호(404)는 건너뛴다.
+- robots.txt는 일반 수집기에 이 경로를 허용함. 요청 사이에 간격을 둠
+- 본문은 정적 파일 /CSA/template/hwp/csm/{주제}/{a-b-c-d}/parsed/content.view.html 에 있음
+  번호 체계가 목차와 1:1로 맞지 않아, 목차의 범위 안에서 조합을 시도하고 없는 번호(404)는 건너뜀
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def candidate_codes(ranges: dict[tuple[int, int], int]) -> list[str]:
 
 
 def parse_content(page_html: str) -> tuple[str, str]:
-    """(제목, 본문). 제목은 첫 번째 큰 제목 문단(plv1/plv2)이다."""
+    """(제목, 본문). 제목은 첫 번째 큰 제목 문단(plv1/plv2)임"""
     soup = BeautifulSoup(page_html, "html.parser")
     for tag in soup(["script", "style"]):
         tag.decompose()
@@ -106,7 +106,7 @@ class EasylawClient:
         return content_url(int(seq), code)
 
     def items(self) -> list[ListItem]:
-        """주제마다 목차를 읽어 시도할 본문 번호 목록을 만든다 (아직 존재 여부는 모름)."""
+        """주제마다 목차를 읽어 시도할 본문 번호 목록을 만듦 (아직 존재 여부는 모름)"""
         found: list[ListItem] = []
         for topic in self.topics.values():
             resp = self._get(toc_url(topic.seq))

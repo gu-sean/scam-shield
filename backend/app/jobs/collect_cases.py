@@ -1,4 +1,4 @@
-"""사기 사례 문서를 모아 청킹·임베딩해 DB에 넣는다.
+"""사기 사례 문서를 모아 청킹·임베딩해 DB에 넣음
 
 출처
 - korea: 정책브리핑 보도자료 (공공누리 제1유형). 금융위·경찰청 등의 사기 경보
@@ -9,7 +9,7 @@
     uv run python -m app.jobs.collect_cases --pages 10       # 보도자료를 더 과거까지
     uv run python -m app.jobs.collect_cases --dry-run        # 저장 없이 대상 목록과 청크만 확인
 
-이미 저장한 문서(같은 URL 또는 같은 본문)는 건너뛰므로 여러 번 돌려도 된다.
+이미 저장한 문서(같은 URL 또는 같은 본문)는 건너뛰므로 여러 번 돌려도 됨
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ def discover(client: KoreaKrClient, keywords: tuple[str, ...], pages: int) -> li
             hits = [i for i in items if RELEVANT_TITLE.search(i.title)]
             for item in hits:
                 found.setdefault(item.news_id, item)
-            if not hits:  # 이 키워드로는 더 이상 관련 글이 없다
+            if not hits:  # 이 키워드로는 더 이상 관련 글이 없음
                 break
     return list(found.values())
 
@@ -74,7 +74,7 @@ def collect(
             continue
         try:
             release = client.fetch(item.news_id)
-        except Exception as exc:  # 한 건 실패로 전체를 멈추지 않는다
+        except Exception as exc:  # 한 건 실패로 전체를 멈추지 않음
             log.warning("가져오기 실패 %s: %s", item.news_id, exc)
             stats["실패"] += 1
             continue

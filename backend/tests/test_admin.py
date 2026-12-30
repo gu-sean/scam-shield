@@ -1,4 +1,4 @@
-"""운영자 도구 (로컬 Postgres가 떠 있을 때만)."""
+"""운영자 도구 (로컬 Postgres가 떠 있을 때만)"""
 
 import pytest
 

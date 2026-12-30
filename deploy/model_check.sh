@@ -1,5 +1,5 @@
 #!/bin/sh
-# deploy/check_model.ps1이 VM에서 부른다: 지금 떠 있는 api 컨테이너 안에서 새 모델 확률을 찍는다.
+# deploy/check_model.ps1이 VM에서 부름: 지금 떠 있는 api 컨테이너 안에서 새 모델 확률을 찍음
 #   sh model_check.sh <임시 폴더>   (폴더에 model/, compare_probs.py, fresh_test.tsv)
 set -eu
 tmp="$1"

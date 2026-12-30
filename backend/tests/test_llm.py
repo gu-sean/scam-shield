@@ -1,4 +1,4 @@
-"""LLM 판정 단계: 실제 API는 부르지 않고 httpx MockTransport와 가짜 판정기로 확인한다."""
+"""LLM 판정 단계: 실제 API는 부르지 않고 httpx MockTransport와 가짜 판정기로 확인함"""
 
 import json
 
@@ -34,7 +34,7 @@ class FakeJudge:
 
 
 def caught(body) -> bool:
-    """규칙만으로 확실히 잡혔거나(이때는 LLM을 부르지 않는다) LLM까지 간 경우."""
+    """규칙만으로 확실히 잡혔거나(이때는 LLM을 부르지 않음) LLM까지 간 경우."""
     return body["llm_used"] or body["risk"] != "low"
 
 
@@ -128,7 +128,7 @@ def test_openai_compatible_endpoint_request_and_response():
 
 
 def test_openai_compatible_endpoint_without_key_sends_no_auth():
-    """내 컴퓨터의 모델(Ollama 등)은 키가 없다."""
+    """내 컴퓨터의 모델(Ollama 등)은 키가 없음"""
     seen = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -150,7 +150,7 @@ def test_openai_compatible_falls_back_to_json_mode_when_schema_unsupported():
         formats.append(fmt)
         if fmt == "json_schema":
             return httpx.Response(400, json={"error": "response_format json_schema not supported"})
-        # 형식 강제를 모르는 모델은 코드 블록으로 감싸 답하기도 한다
+        # 형식 강제를 모르는 모델은 코드 블록으로 감싸 답하기도 함
         return _openai_reply(
             '판정입니다.\n```json\n{"verdict":"scam","scam_type":"impersonation","reason":"사칭"}\n```'
         )
@@ -199,13 +199,13 @@ def test_llm_not_called_without_signals_or_when_already_high(client):
 
 def test_llm_safe_cannot_clear_hard_evidence(client):
     services.llm_judge = FakeJudge(LlmVerdict(False, "정상 안내입니다"))
-    # 위험 링크(IP 주소)만 있는 20점: LLM에 묻지만, '정상' 판정으로 점수를 깎지 않는다
+    # 위험 링크(IP 주소)만 있는 20점: LLM에 묻지만, '정상' 판정으로 점수를 깎지 않음
     body = check(client, "자료 여기 올려놨어 확인해줘 http://203.0.113.5/files/a")
     assert body["llm_used"] and body["score"] == 20
 
 
 def test_hard_evidence_caution_skips_llm(client):
-    """이미 '주의'이고 확실한 근거가 있으면 LLM은 '높음'으로 올리는 일만 하므로 묻지 않는다 (호출 비용)."""
+    """이미 '주의'이고 확실한 근거가 있으면 LLM은 '높음'으로 올리는 일만 하므로 묻지 않음 (호출 비용)"""
     services.llm_judge = FakeJudge(LlmVerdict(False, "정상 안내입니다"))
     body = check(client, "[국제발신] 고객님 택배 주소지 불명으로 반송 예정입니다. 주소 확인 http://cj-deliv.top/a")
     assert not body["llm_used"] and body["risk"] != "low"
@@ -213,7 +213,7 @@ def test_hard_evidence_caution_skips_llm(client):
 
 
 def test_soft_caution_still_asks_llm(client):
-    """확실한 근거 없이 '주의'가 된 말은 계속 물어서 LLM이 오탐을 내려 준다."""
+    """확실한 근거 없이 '주의'가 된 말은 계속 물어서 LLM이 오탐을 내려 줌"""
     services.llm_judge = FakeJudge(LlmVerdict(False, "중고 판매 글입니다"))
     body = check(client, "아이폰15 프로 256 판매합니다\n직거래 지역: 강남역\n안심결제 안 해요\n택배 가능\n이체 받아요")
     assert body["llm_used"] and body["risk"] == "low"
@@ -226,14 +226,14 @@ def test_llm_safe_lowers_soft_signals(client):
 
 
 def test_llm_checks_zero_score_money_request(client):
-    # 규칙 낱말을 피한 부탁: 0점이지만 돈 요청이 있으니 LLM에 묻고, 사기라면 '주의'까지 올린다
+    # 규칙 낱말을 피한 부탁: 0점이지만 돈 요청이 있으니 LLM에 묻고, 사기라면 '주의'까지 올림
     fake = FakeJudge(LlmVerdict(True, "잘 모르는 사람이 사정을 핑계로 송금을 요구합니다"))
     services.llm_judge = fake
     text = "저 지난번 모임 때 인사드린 사람인데요 사정이 생겨서 이 계좌로 송금 좀 해주실 수 있을까요"
     body = check(client, text)
     assert body["llm_used"] and body["risk"] == "caution" and body["score"] == 40
     assert body["summary"] == "잘 모르는 사람이 사정을 핑계로 송금을 요구합니다"
-    assert body["signals"] == []  # 이유는 summary에 있으므로 'AI 판단' 신호 줄은 따로 넣지 않는다
+    assert body["signals"] == []  # 이유는 summary에 있으므로 'AI 판단' 신호 줄은 따로 넣지 않음
 
 
 def test_llm_safe_leaves_zero_score_money_request_alone(client):
@@ -245,7 +245,7 @@ def test_llm_safe_leaves_zero_score_money_request_alone(client):
 def test_llm_not_called_for_zero_score_without_money_request(client):
     fake = FakeJudge(LlmVerdict(True, "x"))
     services.llm_judge = fake
-    check(client, "송금 완료했어! 확인해봐")  # 보낸 쪽의 보고는 요청이 아니다
+    check(client, "송금 완료했어! 확인해봐")  # 보낸 쪽의 보고는 요청이 아님
     assert fake.calls == []
 
 
@@ -279,7 +279,7 @@ def test_llm_gets_money_hint_for_zero_score_request(client):
 
 
 def test_llm_gets_original_wording_and_fullwidth_digits_are_masked(client):
-    # 규칙은 "송.금"을 붙여 읽지만 LLM에는 원문 그대로, 전각 숫자 전화번호는 가린 채로 간다
+    # 규칙은 "송.금"을 붙여 읽지만 LLM에는 원문 그대로, 전각 숫자 전화번호는 가린 채로 감
     fake = FakeJudge(LlmVerdict(True, "x"))
     services.llm_judge = fake
     check(client, "카/톡 주세요 ０１０-１２３４-５６７８ 송.금 확인되면 보내요")
@@ -289,10 +289,9 @@ def test_llm_gets_original_wording_and_fullwidth_digits_are_masked(client):
 
 
 def test_llm_checks_zero_score_sensitive_request(client):
-    # 규칙이 놓친 바꿔 쓴 사기: 돈 요청 꼴은 아니지만 받은 숫자를 말해 달라고 한다. LLM에 묻고 사기면 '주의'
+    # 규칙이 놓친 바꿔 쓴 사기: 돈 요청 꼴은 아니지만 받은 숫자를 말해 달라고 함. LLM에 묻고 사기면 '주의'
     fake = FakeJudge(LlmVerdict(True, ""))
     services.llm_judge = fake
-    # (예전 문장 "방금 보내드린 문자의 숫자를 말씀해"는 109번 묶음 뒤 규칙이 바로 잡아 바꿨다)
     body = check(client, "상담원입니다 문자에 적힌 숫자를 말씀해 주셔야 확인이 끝나요")
     assert fake.calls and body["llm_used"] and body["risk"] == "caution"
     assert "돈·카드·인증번호·서류를 보내거나 알려 달라는 말" in fake.calls[0][1]
@@ -313,7 +312,7 @@ def test_llm_not_called_for_zero_score_plain_talk(client):
 
 
 def test_prompt_covers_retold_calls_and_housing_fraud():
-    # 규칙이 처음 보는 문장을 거의 못 잡는 두 분야(전화 이야기·집 계약)는 LLM 판정에 기댄다
+    # 규칙이 처음 보는 문장을 거의 못 잡는 두 분야(전화 이야기·집 계약)는 LLM 판정에 기댐
     from app.llm import SYSTEM_PROMPT
 
     for word in ("전화를 글로 옮겨", "인증번호·OTP", "등기부", "확정일자", "보증금 반환", "조심하라는 조언은 normal"):
@@ -321,7 +320,7 @@ def test_prompt_covers_retold_calls_and_housing_fraud():
 
 
 def test_prompt_covers_2026_second_half_tactics():
-    # holdout40에서 규칙이 남긴 5건(가상계좌·eSIM 투자)과 새 사칭 수법은 LLM 판정에 기댄다
+    # 규칙이 못 잡는 문장(가상계좌·eSIM 투자)과 새 사칭 수법은 LLM 판정에 기댐
     from app.llm import SYSTEM_PROMPT
 
     for word in ("명의 도용", "자산 검수", "보상금 수령 계좌", "휴대폰 렌탈", "eSIM", "가상계좌"):
@@ -480,7 +479,7 @@ def test_reworded_land_and_lottery_scams_reach_llm(client):
 
 
 def test_formal_payment_demand_reaches_llm(client):
-    # 공문 말투 돈 요구("납부 바랍니다")는 규칙 점수가 0이어도 LLM에 묻는다. 점수는 주지 않는다
+    # 공문 말투 돈 요구("납부 바랍니다")는 규칙 점수가 0이어도 LLM에 물음. 점수는 주지 않음
     services.llm_judge = FakeJudge(LlmVerdict(True, "처리 비용을 먼저 받으려 합니다"))
     body = check(client, "처리 비용 120만원을 아래 계좌로 납부 바랍니다")
     assert body["llm_used"] and body["risk"] == "caution"

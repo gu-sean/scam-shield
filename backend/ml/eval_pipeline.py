@@ -1,7 +1,7 @@
-"""규칙만 vs 규칙 + 자체 분류 모델: 최종 판정('주의' 이상)의 사기 재현율과 정상 오탐을 잰다.
+"""규칙만 vs 규칙 + 자체 분류 모델: 최종 판정('주의' 이상)의 사기 재현율과 정상 오탐을 잼
 
-모델 확률은 교차 검증에서 그 문장을 처음 본 모델이 낸 값(ml/cv_oof.json)을 쓴다. 학습에 쓴 문장으로
-재면 점수가 부풀려지기 때문이다. LLM은 끈 상태(사용자 키 없음)로 잰다.
+모델 확률은 교차 검증에서 그 문장을 처음 본 모델이 낸 값(ml/cv_oof.json)을 씀. 학습에 쓴 문장으로
+재면 점수가 부풀려지기 때문. LLM은 끈 상태(사용자 키 없음)로 잼
 
     python ml/train_classifier.py --cv     # cv_oof.json 만들기
     uv run python ml/eval_pipeline.py [--oof ml/cv_oof_seed7.json]   # 다른 seed로 나눈 교차 검증 결과로 재기
@@ -50,7 +50,7 @@ def load_rows() -> list[tuple[int, str]]:
 
 
 def run(rows, classifier, threshold: float, wide: float = 1.01) -> tuple[float, float]:
-    """wide: 규칙이 못 본(0점) 메시지까지 모델이 볼 때의 문턱. 1을 넘으면 그 길을 끈다"""
+    """wide: 규칙이 못 본(0점) 메시지까지 모델이 볼 때의 문턱. 1을 넘으면 그 길을 끔"""
     services.cache.clear()
     services.blocklist = MemoryBlocklistStore()
     services.reports = MemoryReportStore()

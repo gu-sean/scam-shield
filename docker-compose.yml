@@ -1,4 +1,4 @@
-# 로컬 개발용 PostgreSQL + pgvector. 운영은 deploy/docker-compose.prod.yml 이 같은 이미지·schema.sql로 VM 안에 띄운다.
+# 로컬 개발용 PostgreSQL + pgvector. 운영은 deploy/docker-compose.prod.yml 이 같은 이미지·schema.sql로 VM 안에 띄움
 services:
   db:
     image: pgvector/pgvector:pg17

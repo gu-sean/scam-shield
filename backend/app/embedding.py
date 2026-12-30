@@ -1,6 +1,6 @@
-"""문장 임베딩. 운영은 bge-m3(1024차원, 한국어 지원)를 ONNX로 CPU에서 돌리고, 테스트는 가짜 임베더를 쓴다.
+"""문장 임베딩. 운영은 bge-m3(1024차원, 한국어 지원)를 ONNX로 CPU에서 돌리고, 테스트는 가짜 임베더를 씀
 
-bge-m3 ONNX 파일은 약 2.3GB이며 처음 한 번 Hugging Face에서 내려받아 MODEL_CACHE_DIR에 둔다.
+bge-m3 ONNX 파일은 약 2.3GB이며 처음 한 번 Hugging Face에서 내려받아 MODEL_CACHE_DIR에 둠
 """
 
 from __future__ import annotations
@@ -24,12 +24,12 @@ class Embedder(Protocol):
 
 
 def bge_m3_downloaded(cache_dir: Path = MODEL_CACHE_DIR) -> bool:
-    """모델 파일이 이미 있는지. 서버 시작 중에 2.3GB를 몰래 내려받지 않으려고 확인한다."""
+    """모델 파일이 이미 있는지. 서버 시작 중에 2.3GB를 몰래 내려받지 않으려고 확인함"""
     return any(cache_dir.glob("**/onnx/model.onnx_data"))
 
 
 class BgeM3Embedder:
-    """fastembed가 bge-m3를 기본 목록에 두지 않아 공식 ONNX 파일을 사용자 모델로 등록해 쓴다."""
+    """fastembed가 bge-m3를 기본 목록에 두지 않아 공식 ONNX 파일을 사용자 모델로 등록해 씀"""
 
     dim = EMBED_DIM
 
@@ -56,7 +56,7 @@ class BgeM3Embedder:
 
 
 class HashEmbedder:
-    """테스트용. 글자 2-gram을 해시해 벡터로 만든다. 겹치는 글자가 많을수록 코사인 유사도가 높다."""
+    """테스트용. 글자 2-gram을 해시해 벡터로 만듦. 겹치는 글자가 많을수록 코사인 유사도가 높음"""
 
     def __init__(self, dim: int = EMBED_DIM) -> None:
         self.dim = dim

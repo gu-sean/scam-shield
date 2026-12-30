@@ -1,3 +1,5 @@
+import pytest
+
 from app.detection.masking import hash_identifier, mask_text
 from app.detection.scoring import needs_llm, risk_level, score
 from app.detection.text_rules import analyze_text, extract_urls
@@ -24,7 +26,7 @@ def test_ordinary_message_has_no_signals():
 def test_extract_urls_handles_smishing_tlds_and_particles():
     assert extract_urls("결과 확인 nhis-check.cc") == ["nhis-check.cc"]
     assert extract_urls("증거사진 bit.ly/3trash9") == ["bit.ly/3trash9"]
-    assert extract_urls("kb-safe.help로 접속") == ["kb-safe.help"]  # 조사가 바로 붙어도 잡는다
+    assert extract_urls("kb-safe.help로 접속") == ["kb-safe.help"]  # 조사가 바로 붙어도 잡음
     assert extract_urls("gov24-support.kr.co 신청") == ["gov24-support.kr.co"]
 
 
@@ -48,7 +50,7 @@ def test_masking_hides_identifiers():
 
 
 def test_masking_accepts_dot_separators():
-    """확장(extension/lib/mask.ts)과 같은 규칙: 점으로 구분한 번호도 가린다."""
+    """확장(extension/lib/mask.ts)과 같은 규칙: 점으로 구분한 번호도 가림"""
     from app.detection.masking import mask_text
 
     assert mask_text("010.9876.5432로 연락") == "010-****-5432로 연락"
@@ -71,6 +73,23 @@ def test_scoring_thresholds():
     assert risk_level(score(["TYPOSQUAT"], text_rule_count=1)) == "caution"
     assert score(["LLM_SAFE"]) == 0
     assert needs_llm(10) and needs_llm(30) and not needs_llm(75) and not needs_llm(0)
-    # 이미 '주의'이고 확실한 근거가 있으면 묻지 않는다. 확실한 근거 없는 '주의'는 오탐을 거르려고 묻는다
+    # 이미 '주의'이고 확실한 근거가 있으면 묻지 않음. 확실한 근거 없는 '주의'는 오탐을 거르려고 물음
     assert not needs_llm(40, hard_evidence=True) and not needs_llm(60, hard_evidence=True)
     assert needs_llm(40) and needs_llm(60) and needs_llm(30, hard_evidence=True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "제 개인 계좌로 2만원 보내 주세요\n관리사무소 통하면 일주일 걸려요",
+        "네이버페이 안전거래로 할게요\n제가 보내는 링크로 들어가서\n정보 입력해 주세요",
+        "서울중앙지검입니다\n출석 요구에 응하지 않으시면\n구속 수사로 전환됩니다",
+    ],
+)
+def test_line_breaks_do_not_hide_rules(text):
+    one_line = {s.code for s in analyze_text(text.replace("\n", " "))}
+    assert one_line
+    assert one_line <= {s.code for s in analyze_text(text)}
+    lines = text.split("\n")
+    for head in ("[김민수] [오후 3:12] ", "2026년 12월 8일 오후 3:12, 김민수 : "):  # 카카오톡에서 복사한 이름표
+        assert one_line <= {s.code for s in analyze_text("\n".join(head + line for line in lines))}

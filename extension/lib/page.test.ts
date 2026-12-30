@@ -83,7 +83,7 @@ describe('페이지 판정', () => {
   it('보안카드 번호표를 통째로 묻는 화면만 잡는다', () => {
     const card = { names: ['본인 확인'], hasPassword: false, mentionsSecurityCard: true };
     expect(codes({ ...card, shortInputs: 35 })).toEqual(['ASKS_ALL_SECRETS']);
-    expect(codes({ ...card, shortInputs: 2 })).toEqual([]); // 진짜 은행은 두 칸만 묻는다
+    expect(codes({ ...card, shortInputs: 2 })).toEqual([]); // 진짜 은행은 두 칸만 물음
     expect(codes({ ...card, shortInputs: 35, mentionsSecurityCard: false })).toEqual([]);
   });
 });

@@ -1,13 +1,13 @@
 """외부 위협 피드 내려받기와 파싱.
 
 URLhaus (abuse.ch)
-- 악성코드 유포 URL 목록이다. 피싱 목록이 아니다 (피싱은 Safe Browsing으로 잡는다).
-- 비영리 목적은 무료. 상업적 사용은 Spamhaus 유료 구독이 필요할 수 있다 (abuse.ch 이용약관 4.1).
-- 인증키는 헤더가 아니라 다운로드 URL 경로에 넣는다.
-- 덤프는 5분마다 갱신되며 그보다 자주 받지 않는다. 이 프로젝트는 하루 한 번 받는다.
+- 악성코드 유포 URL 목록임. 피싱 목록이 아님 (피싱은 Safe Browsing으로 잡음)
+- 비영리 목적은 무료. 상업적 사용은 Spamhaus 유료 구독이 필요할 수 있음 (abuse.ch 이용약관 4.1)
+- 인증키는 헤더가 아니라 다운로드 URL 경로에 넣음
+- 덤프는 5분마다 갱신되며 그보다 자주 받지 않음. 이 프로젝트는 하루 한 번 받음
 
 OpenPhish 커뮤니티 피드는 이용약관이 개인 용도만 허용하고 탐지·고객 보호·제3자 제공을
-금지하므로 사용하지 않는다.
+금지하므로 사용하지 않음
 """
 
 import csv
@@ -40,7 +40,7 @@ def fetch_urlhaus_recent(auth_key: str, http: httpx.Client | None = None) -> str
 
 
 def parse_urlhaus_csv(text: str, include_offline: bool = False) -> list[Entry]:
-    """'#'로 시작하는 주석 줄 중 열 이름 줄을 헤더로 쓴다. 기본은 현재 온라인인 URL만 담는다."""
+    """'#'로 시작하는 주석 줄 중 열 이름 줄을 헤더로 씀. 기본은 현재 온라인인 URL만 담음"""
     columns = _URLHAUS_DEFAULT_COLUMNS
     data_lines: list[str] = []
     for line in text.splitlines():

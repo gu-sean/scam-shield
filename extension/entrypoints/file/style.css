@@ -1,22 +1,60 @@
-/* 안내 화면(welcome/style.css) 위에 파일 놓는 칸과 결과만 더한다 */
+/* 사진·녹음·파일 검사 화면 */
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1em;
+}
+
+.flow > div:empty {
+  display: none;
+}
+
+/* 고르는 칸: 고른 뒤에는 파일 이름을 보여 주는 한 줄로 줄임 */
 .drop {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.3em;
-  margin-top: 1.8em;
-  padding: 2.4em 1em;
-  border: 2px dashed var(--ss-border);
+  gap: 0.7em;
+  padding: 2.6em 1.2em;
+  border: 2px dashed var(--ss-control);
   border-radius: var(--ss-radius);
   background: var(--ss-surface);
   text-align: center;
   cursor: pointer;
 }
 
+.drop .icon {
+  padding: 0.4em;
+  border-radius: var(--ss-radius);
+  background: var(--ss-brand-bg);
+  color: var(--ss-brand);
+  font-size: 1.8em;
+}
+
+.drop small {
+  display: block;
+  margin-top: 0.25em;
+  color: var(--ss-text-muted);
+  font-size: 0.9em;
+}
+
+.drop.again {
+  flex-flow: row wrap;
+  padding: 0.7em 1em;
+  border: 1px solid var(--ss-border);
+  text-align: left;
+}
+
+.drop.again .icon {
+  padding: 0.25em;
+  font-size: 1.3em;
+}
+
 .drop:hover,
 .drop.over {
   border-color: var(--ss-brand);
+  background: var(--ss-brand-bg);
 }
 
 .drop:focus-within {
@@ -24,12 +62,7 @@
   outline-offset: 2px;
 }
 
-.drop span {
-  font-size: 0.9em;
-  color: var(--ss-text-muted);
-}
-
-/* 키보드로도 고를 수 있게 숨기지 않고 칸 전체에 투명하게 덮는다 */
+/* 키보드로도 고를 수 있게 숨기지 않고 칸 전체에 투명하게 덮음 */
 .drop input {
   position: absolute;
   inset: 0;
@@ -38,173 +71,145 @@
   cursor: pointer;
 }
 
+/* 좁으면 버튼을 아랫줄로 보내고 이름이 넓게 씀 */
 .picked {
-  margin: 1.2em 0 0;
+  flex: 1 1 11em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.drop .btn {
+  flex: none;
+}
+
+.drop.again .btn {
+  margin-left: auto;
 }
 
 .picked .name {
   font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
 .picked small {
+  display: inline;
   color: var(--ss-text-muted);
 }
 
-.verdict-card {
-  --tone: var(--ss-low);
-  --tone-accent: var(--ss-low-accent);
-  --tone-line: var(--ss-low-line);
-  margin-top: 0.8em;
-  padding: 1.1em 1.3em 1.2em;
-  border: 1px solid var(--tone-line);
-  border-top: 4px solid var(--tone-accent);
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1em;
+  padding: 1.2em;
+  border: 1px solid var(--ss-border);
   border-radius: var(--ss-radius);
   background: var(--ss-surface);
 }
 
-.verdict-card.caution {
-  --tone: var(--ss-caution);
-  --tone-accent: var(--ss-caution-accent);
-  --tone-line: var(--ss-caution-line);
+.panel h2 {
+  font-size: 1.1em;
 }
 
-.verdict-card.high {
-  --tone: var(--ss-high);
-  --tone-accent: var(--ss-high-accent);
-  --tone-line: var(--ss-high-line);
+.beta {
+  padding: 0.1em 0.6em;
+  border-radius: 999px;
+  background: var(--ss-brand-bg);
+  color: var(--ss-brand);
+  font-size: 0.78em;
 }
 
-.verdict-card h2 {
+/* 사진과 읽은 글을 나란히 놓아 견줘 볼 수 있게 함 */
+.with-photo {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.fields {
   display: flex;
-  align-items: center;
-  gap: 0.4em;
-  margin: 0;
-  color: var(--tone);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.7em;
+  width: 100%;
 }
 
-.verdict-card h2 span {
-  display: inline-flex;
-}
-
-.verdict-card h2 small {
-  margin-left: auto;
-  font-size: 0.8em;
-}
-
-.verdict-card h3 {
-  margin: 1em 0 0.3em;
-  font-size: 1em;
-}
-
-.verdict-card .summary {
-  margin: 0.5em 0;
+.fields label {
   font-weight: 600;
 }
 
-.facts {
-  margin: 0;
-  padding-left: 1.3em;
+/* 여러 장이면 읽은 글 옆에서 따로 스크롤함 */
+.photos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6em;
+  max-height: 32em;
+  overflow-y: auto;
 }
 
-.facts li + li {
-  margin-top: 0.3em;
-}
-
-.error {
-  margin-top: 1.2em;
-  padding: 0.8em 1em;
-  border-radius: var(--ss-radius-sm);
-  background: var(--ss-high-bg);
-  color: var(--ss-high);
-  font-weight: 600;
-}
-
-.card-title {
-  margin: 0 0 0.3em;
-  font-size: 0.9em;
-  color: var(--ss-text-muted);
-}
-
-.busy {
-  margin: 1em 0 0;
-  font-weight: 600;
+.photos .preview {
+  flex: none;
 }
 
 .preview {
   display: block;
   max-width: 100%;
-  max-height: 18em;
-  margin-top: 0.8em;
+  max-height: 26em;
   border: 1px solid var(--ss-border);
   border-radius: var(--ss-radius-sm);
-}
-
-.read {
-  margin-top: 1.2em;
-}
-
-.read textarea {
-  box-sizing: border-box;
-  width: 100%;
-  margin-top: 0.4em;
-  padding: 0.7em 0.9em;
-  border: 1px solid var(--ss-border);
-  border-radius: var(--ss-radius-sm);
-  background: var(--ss-surface);
-  color: var(--ss-text);
-  font: inherit;
-  resize: vertical;
-}
-
-.read textarea:focus-visible {
-  outline: 3px solid var(--ss-focus);
-  outline-offset: 0;
-}
-
-.read button:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 
 .qr {
   display: flex;
   flex-direction: column;
-  gap: 0.2em;
-  margin: 0 0 1em;
-  padding: 0.8em 1em;
-  border: 1px solid var(--ss-border);
+  width: 100%;
+  padding: 0.6em 0.9em;
   border-radius: var(--ss-radius-sm);
-  background: var(--ss-surface);
-}
-
-.qr span {
-  overflow-wrap: anywhere;
+  background: var(--ss-bg-subtle);
 }
 
 .qr small {
   color: var(--ss-text-muted);
 }
 
-.notice {
-  margin: 0.8em 0;
-  padding: 0.8em 1em;
-  border-radius: var(--ss-radius-sm);
-  background: var(--ss-caution-bg);
-  color: var(--ss-caution);
+/* 읽은 글 길이에 맞춤: 짧은 글에 칸이 크면 검사 버튼이 멀어짐 */
+#read-text {
+  field-sizing: content;
+  min-height: 5.2em;
+  max-height: 18em;
+}
+
+.busy {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
   font-weight: 600;
 }
 
-a {
-  color: var(--ss-brand);
+.retry {
+  align-self: flex-start;
 }
 
-button.cancel {
-  margin: 0;
-  padding: 0.25em 0.8em;
-  border: 1px solid var(--ss-border);
-  border-radius: var(--ss-radius-sm);
-  background: var(--ss-surface);
-  color: var(--ss-text);
-  font-size: 0.9em;
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+}
+
+.saved-model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 0.8em;
+}
+
+@media (max-width: 620px) {
+  .with-photo {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 넓은 화면에서 버튼이 판정보다 커 보이지 않게 (페이지 위 창과 같은 크기) */
+.results .body > .btn {
+  align-self: flex-start;
 }

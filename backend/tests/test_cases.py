@@ -1,4 +1,4 @@
-"""사례 수집·청킹·검색. 네트워크와 실제 모델 없이 가짜 클라이언트와 HashEmbedder로 확인한다."""
+"""사례 수집·청킹·검색. 네트워크와 실제 모델 없이 가짜 클라이언트와 HashEmbedder로 확인함"""
 
 from datetime import date
 
@@ -98,7 +98,7 @@ def test_discover_keeps_only_scam_titles():
 
 def test_collect_stores_once_and_skips_duplicates():
     store = MemoryCaseStore()
-    client = FakeKoreaKr({"1": _release("1"), "3": _release("3")})  # 3은 1과 본문이 같다 (부처별 중복 게시)
+    client = FakeKoreaKr({"1": _release("1"), "3": _release("3")})  # 3은 1과 본문이 같음 (부처별 중복 게시)
     items = [ListItem("1", "a"), ListItem("3", "b")]
 
     stats = collect(client, store, HashEmbedder(), items)  # type: ignore[arg-type]
@@ -108,7 +108,7 @@ def test_collect_stores_once_and_skips_duplicates():
 
     again = collect(client, store, HashEmbedder(), items)  # type: ignore[arg-type]
     assert again["이미 있음"] == 1 and again["중복 본문"] == 1
-    assert client.fetched == ["1", "3", "3"]  # 이미 있는 URL은 다시 받지 않는다
+    assert client.fetched == ["1", "3", "3"]  # 이미 있는 URL은 다시 받지 않음
 
 
 def _search_ready() -> MemoryCaseStore:
@@ -164,7 +164,7 @@ def test_similar_cases_hidden_when_risk_is_low(client, monkeypatch):
 
 
 class _FixedStore:
-    """정해 둔 청크를 유사도 순서 그대로 돌려준다 (실제 DB에서 본 꼴을 흉내)."""
+    """정해 둔 청크를 유사도 순서 그대로 돌려줌 (실제 DB에서 본 꼴을 흉내)"""
 
     def __init__(self, hits: list[ChunkHit]) -> None:
         self.hits = hits
@@ -178,7 +178,7 @@ def _hit(title: str, url: str, scam_type: str, content: str, sim: float) -> Chun
 
 
 def test_case_search_drops_same_text_on_other_pages_and_cleans_bullets():
-    """생활법령은 같은 본문을 주소만 다른 두 페이지에 싣는다 (2026-12-12 팝업에서 같은 사례가 두 번 나옴)."""
+    """생활법령은 같은 본문을 주소만 다른 두 페이지에 싣음"""
     body = "□ 파밍(Pharming) 최신 피해사례\n○ 사기범이 ① 검찰을 사칭하며 접근"
     services.case_search = services.CaseSearch(
         _FixedStore(
@@ -202,7 +202,7 @@ def test_case_titles_drop_bullets():
 
 
 def test_shown_cases_match_the_judged_scam_type_and_are_capped(client, monkeypatch):
-    """가족 사칭에 '빗썸 오지급 스미싱' 같은 다른 유형의 사례를 붙이지 않는다. 같은 유형이 더 아래에 있어도 찾는다."""
+    """가족 사칭에 '빗썸 오지급 스미싱' 같은 다른 유형의 사례를 붙이지 않음. 같은 유형이 더 아래에 있어도 찾음"""
     monkeypatch.setattr(pipeline, "SIMILAR_CASE_DISPLAY_MIN", 0.0)
     services.case_search = services.CaseSearch(
         _FixedStore(
@@ -223,7 +223,7 @@ def test_shown_cases_match_the_judged_scam_type_and_are_capped(client, monkeypat
 
 
 def test_no_cases_when_only_the_llm_found_it_suspicious(client, monkeypatch):
-    """수법을 정하지 못한 '주의'(AI 판단만)는 어떤 사례가 맞는지 모르므로 붙이지 않는다."""
+    """수법을 정하지 못한 '주의'(AI 판단만)는 어떤 사례가 맞는지 모르므로 붙이지 않음"""
     from app.llm import LlmVerdict
 
     class Risky:
@@ -238,4 +238,4 @@ def test_no_cases_when_only_the_llm_found_it_suspicious(client, monkeypatch):
     text = "저 지난번 모임 때 인사드린 사람인데요 사정이 생겨서 이 계좌로 송금 좀 해주실 수 있을까요"
     body = client.post("/v1/check/text", json={"text": text}).json()
     assert body["risk"] == "caution" and body["llm_used"]
-    assert body["similar_cases"] == [] and body["signals"] == []  # 'AI 판단' 줄은 넣지 않는다 (이유 문장이 이미 있음)
+    assert body["similar_cases"] == [] and body["signals"] == []  # 'AI 판단' 줄은 넣지 않음 (이유 문장이 이미 있음)

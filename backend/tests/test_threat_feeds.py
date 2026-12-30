@@ -150,7 +150,7 @@ def test_check_url_safe_browsing_match_is_high_with_google_attribution(client):
 def test_safe_browsing_result_is_not_cached_past_cache_duration(client):
     services.safe_browsing = phishing_sb("https://login-verify.example/a", cache="0s")
     client.post("/v1/check/url", json={"url": "https://login-verify.example/a"})
-    # cacheDuration 0초 → 다음 요청은 캐시가 아니라 새로 조회해야 한다
+    # cacheDuration 0초 → 다음 요청은 캐시가 아니라 새로 조회해야 함
     assert client.post("/v1/check/url", json={"url": "https://login-verify.example/a"}).json()["cached"] is False
 
 
@@ -177,7 +177,7 @@ def test_blocklist_prefixes_endpoint(client):
 
 
 def test_blocklist_prefixes_reuses_list_for_ten_minutes(client):
-    """설치마다 하루 한 번 받아 가므로 DB를 매번 훑지 않는다. 목록 갱신은 하루 한 번이라 10분 늦어도 된다."""
+    """설치마다 하루 한 번 받아 가므로 DB를 매번 훑지 않음. 목록 갱신은 하루 한 번이라 10분 늦어도 됨"""
     services.blocklist.upsert([Entry(url="https://first.example.net/a", source="urlhaus")])
     first = client.get("/v1/blocklist/prefixes").json()
     services.blocklist.upsert([Entry(url="https://second.example.net/a", source="urlhaus")])
@@ -243,5 +243,11 @@ def test_url_fragment_is_never_sent_to_safe_browsing(client):
     text = client.post(
         "/v1/check/text", json={"text": "확인 https://login-verify.example/account#access_token=secret2"}
     ).json()
-    assert text["risk"] == "high" and text["attribution"] == [ATTRIBUTION]  # 원래 링크와 다시 이어 붙었다
+    assert text["risk"] == "high" and text["attribution"] == [ATTRIBUTION]  # 원래 링크와 다시 이어 붙은 꼴
     assert sent and all("#" not in u and "secret" not in u for u in sent)
+
+
+def test_safe_browsing_failure_does_not_log_the_api_key(caplog):
+    http = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(403)))
+    assert SafeBrowsingClient("SECRET-KEY", http).lookup(["http://a.com/"]) == {}
+    assert "403" in caplog.text and "SECRET-KEY" not in caplog.text

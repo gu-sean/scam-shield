@@ -1,42 +1,94 @@
-/* 안내 화면(welcome/style.css) 위에 입력 칸만 더한다 */
+/* 내 AI 키 설정 화면 */
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em 0.8em;
+  padding: 0.8em 1.1em;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface);
+}
+
+.state::before {
+  content: '';
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: 50%;
+  background: var(--ss-control);
+}
+
+.state.on {
+  border-color: var(--ss-low-line);
+  background: var(--ss-low-bg);
+}
+
+.state.on::before {
+  background: var(--ss-low);
+}
+
+.state span {
+  color: var(--ss-text-muted);
+  font-size: 0.93em;
+}
+
+.state .btn {
+  margin-left: auto;
+}
+
+form > .btn,
+form > .alert {
+  margin-top: 1.2em;
+}
+
 .field {
   display: flex;
   flex-direction: column;
-  gap: 0.35em;
-  padding: 0.9em 0;
+  gap: 0.4em;
+  min-width: 0;
+  margin: 0;
+  padding: 1em 0;
+  border: 0;
 }
 
-.field + .field {
-  border-top: 1px solid var(--ss-border);
-}
-
-.field > span {
+.field > label,
+.field > legend {
+  padding: 0;
   font-weight: 600;
 }
 
-.field small {
-  font-size: 0.85em;
-  color: var(--ss-text-muted);
+/* legend는 fieldset의 안쪽 여백을 무시함. 띄우면(float) 보통 글처럼 놓임 */
+fieldset.field {
+  display: block;
 }
 
-input[type='password'],
-input[type='text'] {
-  box-sizing: border-box;
+.field > legend {
+  float: left;
   width: 100%;
-  font: inherit;
-  padding: 0.55em 0.75em;
-  border: 1px solid var(--ss-border);
-  border-radius: var(--ss-radius-sm);
-  background: var(--ss-surface);
-  color: var(--ss-text);
+  margin-bottom: 0.4em;
 }
 
-input:focus-visible {
-  outline: 3px solid var(--ss-focus);
-  outline-offset: 0;
+.field small {
+  color: var(--ss-text-muted);
+  font-size: 0.86em;
+}
+
+/* 누르는 높이 24px 이상 */
+.steps a {
+  display: inline-block;
+  padding-block: 0.15em;
+}
+
+/* 키 만드는 순서 */
+.steps {
+  margin: 0 0 0.3em;
+  padding-left: 1.4em;
+  color: var(--ss-text-muted);
+  font-size: 0.93em;
 }
 
 .choices {
+  clear: both;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5em;
@@ -47,14 +99,19 @@ input:focus-visible {
   align-items: center;
   gap: 0.5em;
   padding: 0.55em 0.9em;
-  border: 1px solid var(--ss-border);
+  border: 1px solid var(--ss-control);
   border-radius: var(--ss-radius-sm);
   cursor: pointer;
 }
 
 .choice:has(input:checked) {
   border-color: var(--ss-brand);
+  background: var(--ss-brand-bg);
   box-shadow: inset 0 0 0 1px var(--ss-brand);
+}
+
+.choice small {
+  flex: none;
 }
 
 .choice input {
@@ -62,80 +119,21 @@ input:focus-visible {
   accent-color: var(--ss-brand);
 }
 
-.facts {
-  margin: 0;
-  padding-left: 1.2em;
+details.field {
+  display: block;
 }
 
-.facts li + li {
-  margin-top: 0.3em;
+details.field[open] summary {
+  margin-bottom: 0.6em;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6em;
-  margin-top: 1.5em;
+details.field input {
+  margin: 0.3em 0;
 }
 
-.actions button {
-  margin-top: 0;
-}
-
-button.secondary {
-  border: 1px solid var(--ss-border);
-  background: var(--ss-surface);
-  color: var(--ss-text);
-}
-
-button.secondary:hover {
-  background: var(--ss-bg-subtle);
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.status-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4em;
-  padding: 0.15em 0.7em;
-  border-radius: 999px;
-  font-size: 0.85em;
-  font-weight: 700;
-  background: var(--ss-bg-subtle);
+summary {
   color: var(--ss-text-muted);
-  box-shadow: inset 0 0 0 1px var(--ss-border);
-}
-
-.status-line.on {
-  background: var(--ss-low-bg);
-  color: var(--ss-low);
-  box-shadow: none;
-}
-
-.error {
-  margin-top: 1.2em;
-  padding: 0.8em 1em;
-  border-radius: var(--ss-radius-sm);
-  background: var(--ss-high-bg);
-  color: var(--ss-high);
-  font-weight: 600;
-}
-
-details.advanced summary {
   cursor: pointer;
-  color: var(--ss-text-muted);
-  font-size: 0.9em;
-}
-
-fieldset.field {
-  margin: 0;
-  border: 0;
-  padding: 0.9em 0;
 }
 
 .sr-only {
@@ -147,6 +145,23 @@ fieldset.field {
   white-space: nowrap;
 }
 
-a {
-  color: var(--ss-brand);
+/* 고대비 화면: 색으로만 그린 점이 사라지지 않게 */
+@media (forced-colors: active) {
+  .state::before,
+  .state.on::before {
+    border: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .state::before {
+    background: Canvas;
+  }
+
+  .state.on::before {
+    background: CanvasText;
+  }
+}
+
+.licenses {
+  margin-top: 1em;
 }

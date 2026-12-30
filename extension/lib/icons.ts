@@ -1,6 +1,6 @@
 /**
- * 작은 선 아이콘 (24×24, currentColor). 코드에 박힌 고정 문자열이라 innerHTML로 넣어도 된다.
- * 서버 응답이나 페이지 글은 절대 여기에 넣지 않는다.
+ * 선 아이콘 (24×24, currentColor)
+ * - 고정 문자열이라 innerHTML로 넣음. 서버 응답·페이지 글은 여기에 넣지 않음
  */
 import type { Risk } from './api';
 
@@ -13,7 +13,14 @@ export const ICONS = {
   caution: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/>'),
   ok: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/>'),
   close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
-  external: svg('<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'),
+  text: svg('<path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12.5h5"/>'),
+  image: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 18 5-4.5 3 2.5 3.5-3.5 4 4"/>'),
+  clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.3 2"/>'),
+  file: svg('<path d="M6 3h8l5 5v13H6V3Z"/><path d="M14 3v5h5"/>'),
+  mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>'),
+  link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7L12 6.3"/><path d="M14 10a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7L12 17.7"/>'),
+  globe: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),
+  cart: svg('<path d="M3 4h2.5l2 11h10l2-8H6.3"/><circle cx="9" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/>'),
 } as const;
 
 export const RISK_ICON: Record<Risk, string> = { high: ICONS.alert, caution: ICONS.caution, low: ICONS.ok };

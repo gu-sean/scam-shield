@@ -1,8 +1,11 @@
 /**
- * 파일 검사: 내용과 이름을 이 브라우저 안에서만 보고, 수상한 점의 코드와 SHA-256만 만든다.
- * 파일을 실행하거나 풀어 저장하지 않는다. 앱 설치 파일(APK)은 안의 설명서(AndroidManifest.xml)만 읽는다.
- * 코드 뜻과 점수는 서버가 정한다 (backend/app/files.py FILE_SIGNALS).
+ * 파일 검사: 내용과 이름을 이 브라우저 안에서만 보고, 수상한 점의 코드와 SHA-256만 만듦
+ * 파일을 실행하거나 풀어 저장하지 않음. 압축 파일은 목록만, 앱 설치 파일(APK)은 안의 설명서(AndroidManifest.xml)만 읽음
+ * 코드 뜻과 점수는 서버가 정함 (backend/app/files.py FILE_SIGNALS)
  */
+import { cabNames, isoNames, lzhNames } from './archives';
+import { sevenZipEntries } from './sevenzip';
+
 
 export type FileKind = 'apk' | 'exe' | 'script' | 'archive' | 'office' | 'pdf' | 'image' | 'other';
 
@@ -23,7 +26,12 @@ export type FileSignal =
   | 'ARCHIVE_APK'
   | 'ARCHIVE_RUNNABLE'
   | 'ENCRYPTED_ARCHIVE'
-  | 'OFFICE_MACRO';
+  | 'ARCHIVE_UNSEEN'
+  | 'OFFICE_MACRO'
+  | 'OFFICE_REMOTE'
+  | 'PDF_ACTION'
+  | 'HTML_LOGIN'
+  | 'HTML_HIDDEN';
 
 export interface FileFacts {
   /** 너무 커서 해시를 만들지 못했으면 null */
@@ -32,7 +40,7 @@ export interface FileFacts {
   signals: FileSignal[];
 }
 
-/** 이보다 크면 해시를 만들지 않는다 (통째로 메모리에 올려야 한다) */
+/** 이보다 크면 해시를 만들지 않음 (통째로 메모리에 올려야 함) */
 export const MAX_HASH_BYTES = 300 * 1024 * 1024;
 const MAX_MANIFEST = 8 * 1024 * 1024;
 const MAX_DIRECTORY = 32 * 1024 * 1024;
@@ -46,11 +54,13 @@ const DOC_EXT = words(
   'pdf doc docx docm xls xlsx xlsm ppt pptx pptm hwp hwpx txt rtf csv odt ods jpg jpeg png gif bmp webp heic svg mp3 m4a wav mp4 mov avi mkv',
 );
 const IMAGE_EXT = words('jpg jpeg png gif bmp webp heic');
-const ARCHIVE_EXT = words('zip rar 7z alz egg tar gz tgz iso img cab');
+const MAX_TAR = 4 * 1024 * 1024;
+const ARCHIVE_EXT = words('zip rar 7z alz egg tar gz tgz iso img cab lzh lha');
 const OFFICE_EXT = words('doc docx docm xls xlsx xlsm ppt pptx pptm hwp hwpx rtf odt ods');
+const WEB_EXT = words('html htm shtml xhtml mht mhtml svg');
 const isRunnable = (ext: string) => APP_EXT.has(ext) || EXE_EXT.has(ext) || SCRIPT_EXT.has(ext);
 
-/** "사진.jpg (1).APK " → ['jpg', 'apk']. 뒤에서 두 확장자만 본다 */
+/** "사진.jpg (1).APK " → ['jpg', 'apk']. 뒤에서 두 확장자만 봄 */
 function extensions(name: string): [string, string] {
   const base = (name.split(/[\\/]/).pop() ?? '')
     .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '')
@@ -67,7 +77,7 @@ export function disguisedName(name: string): boolean {
   return isRunnable(last) && (DOC_EXT.has(before) || /\s{4,}\.\w+\s*$/.test(name));
 }
 
-/** 글자 방향을 뒤집는 문자: "사진gpj.exe"를 "사진exe.jpg"처럼 보이게 한다 */
+/** 글자 방향을 뒤집는 문자: "사진gpj.exe"를 "사진exe.jpg"처럼 보이게 함 */
 export const hiddenName = (name: string) => /[\u202a-\u202e\u2066-\u2069]/.test(name);
 
 const startsWith = (b: Uint8Array, ...sig: number[]) => sig.every((v, i) => b[i] === v);
@@ -79,6 +89,8 @@ function kindByMagic(b: Uint8Array): FileKind | 'zip' | 'ole' | null {
   if (startsWith(b, 0x25, 0x50, 0x44, 0x46)) return 'pdf';
   if (startsWith(b, 0x4c, 0x00, 0x00, 0x00, 0x01, 0x14, 0x02)) return 'script'; // 바로 가기(.lnk)
   if (startsWith(b, 0x52, 0x61, 0x72, 0x21) || startsWith(b, 0x37, 0x7a, 0xbc, 0xaf)) return 'archive';
+  if (startsWith(b, 0x41, 0x4c, 0x5a, 0x01) || startsWith(b, 0x45, 0x47, 0x47, 0x41)) return 'archive'; // 알집(alz, egg)
+  if (startsWith(b, 0x4d, 0x53, 0x43, 0x46) || (b[2] === 0x2d && b[3] === 0x6c && b[4] === 0x68 && b[6] === 0x2d)) return 'archive'; // cab, lzh
   if (startsWith(b, 0xff, 0xd8, 0xff) || startsWith(b, 0x89, 0x50, 0x4e, 0x47) || startsWith(b, 0x47, 0x49, 0x46, 0x38))
     return 'image';
   return null;
@@ -108,7 +120,7 @@ const bytesOf = async (file: Blob, start: number, end: number) =>
   new Uint8Array(await file.slice(Math.max(0, start), Math.max(0, end)).arrayBuffer());
 const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 
-/** 파일 끝의 목록만 읽는다. 읽을 수 없으면 null */
+/** 파일 끝의 목록만 읽음. 읽을 수 없으면 null */
 async function zipEntries(file: Blob): Promise<ZipEntry[] | null> {
   const tail = await bytesOf(file, file.size - 65_557, file.size);
   const tv = viewOf(tail);
@@ -137,14 +149,14 @@ async function zipEntries(file: Blob): Promise<ZipEntry[] | null> {
   return entries;
 }
 
-/** 압축을 메모리에서만 푼다. limit를 넘으면 그만둔다 (작은 파일이 끝없이 커지는 공격 막기) */
+/** 압축을 메모리에서만 풂. limit를 넘으면 그만둠 (작은 파일이 끝없이 커지는 공격 막기) */
 async function readEntry(file: Blob, entry: ZipEntry, limit: number): Promise<Uint8Array | null> {
   if (entry.size > limit) return null;
   const head = viewOf(await bytesOf(file, entry.offset, entry.offset + 30));
   if (head.byteLength < 30) return null;
   const start = entry.offset + 30 + head.getUint16(26, true) + head.getUint16(28, true);
   const body = file.slice(start, start + entry.size);
-  // 안드로이드는 모르는 압축 방식을 '압축 안 함'으로 읽는다. 악성 앱이 이 점으로 검사 도구를 속인다
+  // 안드로이드는 모르는 압축 방식을 '압축 안 함'으로 읽음. 악성 앱이 이 점으로 검사 도구를 속임
   if (entry.method !== 8) return new Uint8Array(await body.arrayBuffer());
   const reader = body.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
   const chunks: Uint8Array[] = [];
@@ -168,19 +180,191 @@ async function readEntry(file: Blob, entry: ZipEntry, limit: number): Promise<Ui
   return out;
 }
 
+// --- RAR·ALZ 목록 --------------------------------------------------------------------------------
+
+type Listed = Pick<ZipEntry, 'name' | 'encrypted'>;
+const HEADER = 8 * 1024;
+const MAX_LISTED = 2_000;
+
+/** 파일 이름만 읽음. 목록까지 암호로 가렸으면 이름이 빈 암호 항목 하나, 읽을 수 없으면 null */
+async function rarEntries(file: Blob): Promise<Listed[] | null> {
+  const five = (await bytesOf(file, 6, 8))[0] === 1;
+  const out: Listed[] = [];
+  for (let p = five ? 8 : 7; p < file.size && out.length < MAX_LISTED; ) {
+    const b = await bytesOf(file, p, p + HEADER);
+    const v = viewOf(b);
+    if (!five) {
+      if (b.length < 7) break;
+      const type = b[2]!;
+      const flags = v.getUint16(3, true);
+      const size = v.getUint16(5, true);
+      if (size < 7 || type < 0x72 || type > 0x7b) return out.length ? out : null;
+      if (type === 0x73 && flags & 0x80) return [{ name: '', encrypted: true }];
+      if (type === 0x7b) break;
+      if (type === 0x74) {
+        const at = 32 + (flags & 0x100 ? 8 : 0);
+        const raw = b.subarray(at, at + v.getUint16(26, true));
+        const end = raw.indexOf(0); // 옛 이름 뒤에 유니코드 이름이 붙어 있을 때
+        out.push({ name: new TextDecoder().decode(end < 0 ? raw : raw.subarray(0, end)), encrypted: (flags & 4) !== 0 });
+      }
+      p += size + (flags & 0x8000 || type === 0x74 ? v.getUint32(7, true) : 0);
+      continue;
+    }
+    let at = 4;
+    const vint = () => {
+      let n = 0;
+      for (let shift = 1; ; shift *= 128) {
+        const x = v.getUint8(at++);
+        n += (x & 127) * shift;
+        if (!(x & 128)) return n;
+      }
+    };
+    const size = vint();
+    const start = at;
+    if (size < 2) return out.length ? out : null;
+    const type = vint();
+    const flags = vint();
+    const extra = flags & 1 ? vint() : 0;
+    const data = flags & 2 ? vint() : 0;
+    if (type === 4) return [{ name: '', encrypted: true }];
+    if (type === 5) break;
+    if (type === 2) {
+      const f = vint();
+      vint();
+      vint();
+      at += (f & 2 ? 4 : 0) + (f & 4 ? 4 : 0);
+      vint();
+      vint();
+      const length = vint();
+      const name = new TextDecoder().decode(b.subarray(at, at + length));
+      let encrypted = false;
+      for (at = start + size - extra; extra && at < start + size; ) {
+        const record = vint();
+        const next = at + record;
+        if (vint() === 1) encrypted = true;
+        if (record < 1) break;
+        at = next;
+      }
+      if (!(f & 1)) out.push({ name, encrypted });
+    }
+    p += start + size + data;
+  }
+  return out;
+}
+
+async function alzEntries(file: Blob): Promise<Listed[] | null> {
+  const out: Listed[] = [];
+  for (let p = 8; p < file.size && out.length < MAX_LISTED; ) {
+    const b = await bytesOf(file, p, p + HEADER);
+    const v = viewOf(b);
+    if (!startsWith(b, 0x42, 0x4c, 0x5a, 0x01)) break; // 'BLZ': 파일 하나
+    const encrypted = (b[11]! & 1) !== 0;
+    const width = b[11]! >> 4;
+    let at = 13;
+    let size = 0;
+    if (width) {
+      for (let i = 0; i < width; i++) size += v.getUint8(at + 6 + i) * 256 ** i;
+      at += 6 + width * 2;
+    }
+    const name = new TextDecoder('euc-kr').decode(b.subarray(at, at + v.getUint16(4, true)));
+    out.push({ name, encrypted });
+    p += at + v.getUint16(4, true) + (encrypted ? 12 : 0) + size;
+  }
+  return out.length ? out : null;
+}
+
+/** TAR(.tar, .tar.gz): 파일마다 512바이트 머리에 이름이 그대로 있음. 앞의 4MB까지만 봄 */
+async function tarEntries(file: Blob): Promise<Listed[] | null> {
+  let b = await bytesOf(file, 0, MAX_TAR);
+  if (startsWith(b, 0x1f, 0x8b)) {
+    const reader = file.stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+    const parts: Uint8Array[] = [];
+    let got = 0;
+    for (let step; got < MAX_TAR && !(step = await reader.read()).done; got += step.value.length) parts.push(step.value);
+    void reader.cancel().catch(() => {});
+    b = new Uint8Array(got);
+    parts.reduce((at, part) => (b.set(part, at), at + part.length), 0);
+  }
+  if (String.fromCharCode(...b.subarray(257, 262)) !== 'ustar') return null;
+  const out: Listed[] = [];
+  const text = (from: number, length: number) => new TextDecoder().decode(b.subarray(from, from + length)).split('\0')[0]!;
+  let long = '';
+  for (let p = 0; p + 512 <= b.length && b[p] && out.length < MAX_LISTED; ) {
+    const size = parseInt(text(p + 124, 12).trim() || '0', 8);
+    if (!(size >= 0)) break;
+    const type = String.fromCharCode(b[p + 156]!);
+    // 긴 이름과 한글 이름은 앞의 다른 칸에 따로 적음 (L: GNU, x: pax)
+    if (type === 'L') long = text(p + 512, size);
+    else if (type === 'x') long = /\d+ path=([^\n]*)\n/.exec(text(p + 512, size))?.[1] ?? long;
+    else {
+      if (type !== '5') out.push({ name: long || text(p, 100), encrypted: false });
+      long = '';
+    }
+    p += 512 + Math.ceil(size / 512) * 512;
+  }
+  return out;
+}
+
+const named = (read: (file: Blob) => Promise<string[] | null>) => async (file: Blob) =>
+  (await read(file))?.map((name): Listed => ({ name, encrypted: false })) ?? null;
+/** 둘 다 첫 바이트로는 알 수 없음 */
+const isoOrTar = async (file: Blob) => (await named(isoNames)(file)) ?? tarEntries(file);
+
+function archiveSignals(files: Listed[]): FileSignal[] {
+  const out: FileSignal[] = [];
+  const inner = files.filter((e) => isRunnable(extensions(e.name)[1]));
+  if (inner.some((e) => APP_EXT.has(extensions(e.name)[1]))) out.push('ARCHIVE_APK');
+  // 소스 코드 묶음에는 .js·.bat가 흔함: 스크립트는 파일이 몇 개뿐인 묶음에서만 셈
+  const few = files.length <= 5;
+  if (inner.some((e) => EXE_EXT.has(extensions(e.name)[1]) || (few && SCRIPT_EXT.has(extensions(e.name)[1])))) out.push('ARCHIVE_RUNNABLE');
+  if (inner.some((e) => disguisedName(e.name))) out.push('DISGUISED_NAME');
+  if (inner.some((e) => e.encrypted) || files.some((e) => e.encrypted && !e.name)) out.push('ENCRYPTED_ARCHIVE');
+  return out;
+}
+
+// --- 웹 문서·PDF ---------------------------------------------------------------------------------
+
+const MAX_TEXT_SCAN = 4 * 1024 * 1024;
+
+/** 파일로 받은 웹 문서: 로그인 화면이거나 내용을 숨겨 두었는지 */
+export function webSignals(html: string): FileSignal[] {
+  const out: FileSignal[] = [];
+  if (/<input[^>]{0,500}type\s*=\s*["']?password/i.test(html)) out.push('HTML_LOGIN');
+  // 내용을 부호로 바꿔 두고 열 때 풀어 쓰는 문서. 도서관(라이브러리) 코드의 atob와 가르려고 긴 부호 덩어리를 함께 봄
+  if (/\b(atob|unescape|fromCharCode|decodeURIComponent)\s*\(/.test(html) && /(document\s*\.\s*write|\beval\s*\(|\.innerHTML|location\s*(\.href)?\s*=)/.test(html) && /[A-Za-z0-9+/=%\\,]{400,}/.test(html))
+    out.push('HTML_HIDDEN');
+  return out;
+}
+
+/** 열 때 프로그램이나 스크립트를 실행하는 PDF. 압축된 부분은 보지 못함 */
+export const pdfSignals = (pdf: string): FileSignal[] => (/\/(Launch|JavaScript|JS)\b/.test(pdf) ? ['PDF_ACTION'] : []);
+
+const textOf = async (file: Blob) => new TextDecoder('utf-8').decode(await bytesOf(file, 0, MAX_TEXT_SCAN));
+
+/** 문서를 열 때 인터넷의 다른 문서(서식)를 불러오는지. 매크로가 없는 것처럼 보이게 하는 수법 */
+async function loadsRemote(file: Blob, entries: ZipEntry[]): Promise<boolean> {
+  for (const e of entries.filter((x) => /_rels\/(settings|document|workbook|presentation)\.xml\.rels$/.test(x.name)).slice(0, 5)) {
+    const data = await readEntry(file, e, MAX_TEXT_SCAN).catch(() => null);
+    for (const [tag] of data ? new TextDecoder().decode(data).matchAll(/<Relationship\b[^>]*>/g) : []) {
+      if (/TargetMode="External"/i.test(tag) && /\/(attachedTemplate|oleObject|frame|subDocument)"/i.test(tag)) return true;
+    }
+  }
+  return false;
+}
+
 // --- AndroidManifest.xml (이진 XML) --------------------------------------------------------------
 
 export interface ManifestFacts {
   /** 앱이 달라고 하는 권한 */
   uses: Set<string>;
-  /** 서비스·수신기에 붙은 권한 (접근성 서비스, 기기 관리자를 여기서 안다) */
+  /** 서비스·수신기에 붙은 권한 (접근성 서비스, 기기 관리자를 여기서 앎) */
   guards: Set<string>;
 }
 
 const ATTR_NAME = 0x01010003;
 const ATTR_PERMISSION = 0x01010006;
 
-/** 권한만 읽는다. 읽을 수 없으면 null */
+/** 권한만 읽음. 읽을 수 없으면 null */
 export function readManifest(b: Uint8Array): ManifestFacts | null {
   try {
     const v = viewOf(b);
@@ -207,7 +391,7 @@ export function readManifest(b: Uint8Array): ManifestFacts | null {
         for (let i = 0; i < count; i++) {
           const a = first + i * step;
           const nameIndex = v.getUint32(a + 4, true);
-          // 이름 글자는 지우거나 바꿔 둘 수 있지만 번호(리소스 ID)는 안드로이드가 쓰므로 못 바꾼다
+          // 이름 글자는 지우거나 바꿔 둘 수 있지만 번호(리소스 ID)는 안드로이드가 쓰므로 못 바꿈
           const id = attrIds[nameIndex];
           const isName = id === ATTR_NAME || (id === undefined && strings[nameIndex] === 'name');
           const isGuard = id === ATTR_PERMISSION || (id === undefined && strings[nameIndex] === 'permission');
@@ -236,7 +420,7 @@ function readStrings(b: Uint8Array, v: DataView, p: number, headerSize: number, 
     let s = base + v.getUint32(p + headerSize + i * 4, true);
     let length: number;
     if (utf8) {
-      s += v.getUint8(s) & 0x80 ? 2 : 1; // 글자 수는 건너뛰고 바이트 수를 읽는다
+      s += v.getUint8(s) & 0x80 ? 2 : 1; // 글자 수는 건너뛰고 바이트 수를 읽음
       length = v.getUint8(s++);
       if (length & 0x80) length = ((length & 0x7f) << 8) | v.getUint8(s++);
     } else {
@@ -298,21 +482,24 @@ export async function inspectFile(file: Blob, name: string): Promise<FileFacts> 
     } else if (files.some((e) => e.name === '[Content_Types].xml') || OFFICE_EXT.has(ext)) {
       kind = 'office';
       if (files.some((e) => /(^|\/)vbaProject\.bin$/i.test(e.name))) signals.add('OFFICE_MACRO');
+      if (entries && (await loadsRemote(file, entries))) signals.add('OFFICE_REMOTE');
     } else if (ext !== 'jar') {
       kind = 'archive';
-      const inner = files.filter((e) => isRunnable(extensions(e.name)[1]));
-      if (inner.some((e) => APP_EXT.has(extensions(e.name)[1]))) signals.add('ARCHIVE_APK');
-      // 소스 코드 묶음에는 .js·.bat가 흔하다: 스크립트는 파일이 몇 개뿐인 묶음에서만 센다
-      const few = files.length <= 5;
-      if (inner.some((e) => EXE_EXT.has(extensions(e.name)[1]) || (few && SCRIPT_EXT.has(extensions(e.name)[1]))))
-        signals.add('ARCHIVE_RUNNABLE');
-      if (inner.some((e) => disguisedName(e.name))) signals.add('DISGUISED_NAME');
-      if (inner.some((e) => e.encrypted)) signals.add('ENCRYPTED_ARCHIVE');
+      for (const s of entries ? archiveSignals(files) : (['ARCHIVE_UNSEEN'] as const)) signals.add(s);
     }
   } else if (magic === 'ole') {
     kind = ext === 'msi' ? 'exe' : 'office';
   } else if (magic === null && ext === 'apk') {
     signals.add('APK_UNREADABLE');
+  } else if (kind === 'archive') {
+    const head = await bytesOf(file, 0, 4);
+    const read = head[0] === 0x52 ? rarEntries : head[0] === 0x41 ? alzEntries : head[0] === 0x37 ? sevenZipEntries : head[0] === 0x4d ? named(cabNames) : head[2] === 0x2d ? named(lzhNames) : isoOrTar;
+    const listed = await read(file).catch(() => null);
+    for (const s of listed ? archiveSignals(listed) : (['ARCHIVE_UNSEEN'] as const)) signals.add(s);
+  } else if (kind === 'pdf') {
+    for (const s of pdfSignals(await textOf(file))) signals.add(s);
+  } else if (magic === null && WEB_EXT.has(ext)) {
+    for (const s of webSignals(await textOf(file))) signals.add(s);
   }
 
   if (kind === 'apk') signals.add('APK_FILE');

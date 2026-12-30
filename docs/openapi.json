@@ -52,7 +52,7 @@
     "/v1/blocklist/prefixes": {
       "get": {
         "summary": "Blocklist Prefixes",
-        "description": "확장이 하루 한 번 받아 간다. 호스트 원문이 아니라 해시 앞부분만 준다.",
+        "description": "확장이 하루 한 번 받아 감. 호스트 원문이 아니라 해시 앞부분만 줌",
         "operationId": "blocklist_prefixes_v1_blocklist_prefixes_get",
         "responses": {
           "200": {
@@ -173,7 +173,7 @@
     "/v1/check/file": {
       "post": {
         "summary": "Check File",
-        "description": "파일 본문은 받지 않는다. 확장이 브라우저 안에서 본 특징과 SHA-256만 받는다.",
+        "description": "파일 본문은 받지 않음. 확장이 브라우저 안에서 본 특징과 SHA-256만 받음",
         "operationId": "check_file_v1_check_file_post",
         "parameters": [
           {
@@ -225,7 +225,7 @@
     "/v1/report/identifier": {
       "post": {
         "summary": "Report Identifier",
-        "description": "신고 수는 돌려주지 않는다 (어떤 번호가 몇 번 신고됐는지 떠보는 데 쓰이지 않게).\n클라이언트 IP는 Caddy가 넘긴 X-Forwarded-For를 uvicorn --proxy-headers가 풀어 준 값이다.",
+        "description": "신고 수는 돌려주지 않음 (어떤 번호가 몇 번 신고됐는지 떠보는 데 쓰이지 않게)\n클라이언트 IP는 Caddy가 넘긴 X-Forwarded-For를 uvicorn --proxy-headers가 풀어 준 값임",
         "operationId": "report_identifier_v1_report_identifier_post",
         "parameters": [
           {
@@ -358,7 +358,7 @@
           "prefixes"
         ],
         "title": "BlocklistPrefixes",
-        "description": "확장이 내려받는 위험 호스트 해시 prefix 목록 (호스트 SHA-256 앞 8자리)."
+        "description": "확장이 내려받는 위험 호스트 해시 prefix 목록 (호스트 SHA-256 앞 8자리)"
       },
       "BrandOut": {
         "properties": {
@@ -437,7 +437,7 @@
           "kind"
         ],
         "title": "CheckFileRequest",
-        "description": "파일 본문과 이름은 받지 않는다. 너무 큰 파일은 해시 없이 온다."
+        "description": "파일 본문과 이름은 받지 않음. 너무 큰 파일은 해시 없이 옴"
       },
       "CheckFileResponse": {
         "properties": {
@@ -525,6 +525,11 @@
                 "type": "null"
               }
             ]
+          },
+          "hidden_address": {
+            "type": "boolean",
+            "title": "Hidden Address",
+            "default": false
           }
         },
         "type": "object",
@@ -597,6 +602,11 @@
           "llm_used": {
             "type": "boolean",
             "title": "Llm Used",
+            "default": false
+          },
+          "unchecked": {
+            "type": "boolean",
+            "title": "Unchecked",
             "default": false
           },
           "attribution": {
@@ -763,7 +773,7 @@
           "verdict"
         ],
         "title": "ClientLlmVerdict",
-        "description": "사용자가 자기 LLM 키로 받은 판정. 서버가 돌려준 llm_request를 그대로 물어서 얻은 답이다.\n\n이 판정은 보낸 사람의 결과에만 쓰고 캐시에 남기지 않는다. 확실한 근거(위험 링크·신고 번호·고위험 문구)는\n'정상' 판정으로 깎지 않으므로, 꾸며 낸 판정으로 경고를 지울 수도 없다."
+        "description": "사용자가 자기 LLM 키로 받은 판정. 서버가 돌려준 llm_request를 그대로 물어서 얻은 답임\n\n이 판정은 보낸 사람의 결과에만 쓰고 캐시에 남기지 않음. 확실한 근거(위험 링크·신고 번호·고위험 문구)는\n'정상' 판정으로 깎지 않으므로, 꾸며 낸 판정으로 경고를 지울 수도 없음"
       },
       "FeedbackRequest": {
         "properties": {
@@ -797,7 +807,7 @@
           "input"
         ],
         "title": "FeedbackRequest",
-        "description": "검사 결과가 틀렸다는 신고. 서버는 원문을 저장하지 않는다."
+        "description": "검사 결과가 틀렸다는 신고. 서버는 원문을 저장하지 않음"
       },
       "HTTPValidationError": {
         "properties": {
@@ -834,7 +844,7 @@
           "value_hash"
         ],
         "title": "IdentifierReport",
-        "description": "사기 계좌·전화번호 신고. 원문 대신 숫자만 남긴 SHA-256 해시를 보낸다."
+        "description": "사기 계좌·전화번호 신고. 원문 대신 숫자만 남긴 SHA-256 해시를 보냄"
       },
       "LlmRequest": {
         "properties": {
@@ -859,7 +869,7 @@
           "schema"
         ],
         "title": "LlmRequest",
-        "description": "규칙만으로 가르기 어려운 메시지. 확장이 사용자 키로 이 질문을 LLM에 묻고, 답을 llm_verdict로 다시 보낸다."
+        "description": "규칙만으로 가르기 어려운 메시지. 확장이 사용자 키로 이 질문을 LLM에 묻고, 답을 llm_verdict로 다시 보냄"
       },
       "Reason": {
         "properties": {

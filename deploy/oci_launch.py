@@ -2,25 +2,25 @@
 # requires-python = ">=3.11"
 # dependencies = ["oci>=2.130"]
 # ///
-"""Oracle 무료 VM을 자리가 날 때까지 몇 분마다 만들어 본다.
+"""Oracle 무료 VM을 자리가 날 때까지 몇 분마다 만들어 봄
 
-콘솔에서 'Out of capacity'가 계속 날 때 쓴다. 무료 한도 안의 모양만 만들며 유료 자원은 만들지 않는다.
+콘솔에서 'Out of capacity'가 계속 날 때 씀. 무료 한도 안의 모양만 만들며 유료 자원은 만들지 않음
     uv run deploy/oci_launch.py              # ARM 2/12GB → AMD 1GB → ARM 1/6GB → AMD 1GB … 차례로, 먼저 되는 것
     uv run deploy/oci_launch.py --arm-only   # ARM만 (사례 검색까지 쓰려면)
     uv run deploy/oci_launch.py --check      # 설정만 확인하고 만들지 않음
     uv run deploy/oci_launch.py --hours 2    # 2시간 해서 안 되면 멈춤
 
-AMD 1GB(VM.Standard.E2.1.Micro)가 만들어지면 deploy/.env 에 SMALL_VM=1 을 써야 한다 (docs/deploy.md).
+AMD 1GB(VM.Standard.E2.1.Micro)가 만들어지면 deploy/.env 에 SMALL_VM=1 을 써야 함 (docs/deploy.md)
 
 필요한 것
 - ~/.oci/config 와 API 키 (콘솔 → 프로필 → API keys → Add API key 에서 받음)
 - ~/.ssh/oracle-scam-shield.pub (VM에 넣을 SSH 공개 키)
 
 하는 일
-1. 공개 서브넷이 없으면 VCN, 인터넷 게이트웨이, 라우팅, 공개 서브넷을 만든다 (모두 무료 자원)
-2. 기본 보안 목록에 80·443 포트를 연다 (22는 기본으로 열려 있음)
-3. 'scam-shield' VM이 이미 있으면 아무것도 만들지 않는다
-4. 자리 부족이면 기다렸다가 다시 시도하고, 만들어지면 공인 IP를 출력한다
+1. 공개 서브넷이 없으면 VCN, 인터넷 게이트웨이, 라우팅, 공개 서브넷을 만듦 (모두 무료 자원)
+2. 기본 보안 목록에 80·443 포트를 엶 (22는 기본으로 열려 있음)
+3. 'scam-shield' VM이 이미 있으면 아무것도 만들지 않음
+4. 자리 부족이면 기다렸다가 다시 시도하고, 만들어지면 공인 IP를 출력함
 """
 
 from __future__ import annotations
@@ -34,9 +34,9 @@ from pathlib import Path
 import oci
 
 NAME = "scam-shield"
-ARM = "VM.Standard.A1.Flex"  # 무료 한도 4 OCPU / 24GB 안에서 크기를 고른다
+ARM = "VM.Standard.A1.Flex"  # 무료 한도 4 OCPU / 24GB 안에서 크기를 고름
 MICRO = "VM.Standard.E2.1.Micro"  # 무료 AMD, 1 OCPU / 1GB 고정
-# (모양, OCPU, 메모리GB). Oracle이 생성 요청을 약 7분에 한 번만 받아서(429) 한 번에 하나씩 차례로 시도한다
+# (모양, OCPU, 메모리GB). Oracle이 생성 요청을 약 7분에 한 번만 받아서(429) 한 번에 하나씩 차례로 시도함
 CANDIDATES = [(ARM, 2, 12), (MICRO, 1, 1), (ARM, 1, 6), (MICRO, 1, 1)]
 SSH_PUB = Path.home() / ".ssh" / "oracle-scam-shield.pub"
 OUT = Path(__file__).with_name("oracle-vm.txt")
@@ -189,7 +189,7 @@ def main() -> None:
             compartment_id=comp,
             availability_domain=ad,
             shape=shape,
-            # Micro는 크기가 정해져 있어 shape_config를 주지 않는다
+            # Micro는 크기가 정해져 있어 shape_config를 주지 않음
             shape_config=None
             if shape == MICRO
             else oci.core.models.LaunchInstanceShapeConfigDetails(ocpus=ocpus, memory_in_gbs=mem),

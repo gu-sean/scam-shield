@@ -1,0 +1,117 @@
+/* 탭으로 여는 화면(안내, 설정, 사진·녹음·파일 검사)의 공통 틀 */
+body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.65;
+  background: var(--ss-bg-subtle);
+}
+
+body.large {
+  font-size: 20px;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 2.2em;
+  max-width: 46em;
+  margin: 0 auto;
+  padding: 2.5em 1.25em 3.5em;
+}
+
+.hero {
+  display: flex;
+  gap: 1.1em;
+  align-items: flex-start;
+}
+
+.hero img {
+  flex: none;
+  width: 3.5em;
+  height: 3.5em;
+}
+
+h1 {
+  font-size: 1.65em;
+  line-height: 1.3;
+}
+
+.lead {
+  margin-top: 0.35em;
+  color: var(--ss-text-muted);
+}
+
+main > section > h2,
+form > h2 {
+  margin-bottom: 0.6em;
+  font-size: 1.15em;
+}
+
+.card {
+  padding: 0.4em 1.2em;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface);
+}
+
+.card > * + * {
+  border-top: 1px solid var(--ss-border);
+}
+
+.facts {
+  padding-left: 1.2em;
+}
+
+.facts li + li {
+  margin-top: 0.35em;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em;
+}
+
+input[type='password'],
+input[type='text'],
+textarea {
+  width: 100%;
+  padding: 0.6em 0.8em;
+  border: 1px solid var(--ss-control);
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-surface);
+  color: var(--ss-text);
+  font: inherit;
+}
+
+textarea {
+  resize: vertical;
+}
+
+/* 테두리와 초점 표시가 두 겹으로 보이지 않게 겹침 */
+textarea:read-only {
+  color: var(--ss-text-muted);
+  cursor: progress;
+}
+
+.ss :is(textarea, input[type='password'], input[type='text']):focus-visible {
+  outline-width: 2px;
+  outline-offset: -1px;
+}
+
+::placeholder {
+  color: var(--ss-text-muted);
+  opacity: 1;
+}
+
+@media (max-width: 560px) {
+  main {
+    padding-top: 1.5em;
+  }
+
+  .hero {
+    flex-direction: column;
+    gap: 0.6em;
+  }
+}

@@ -1,10 +1,10 @@
-"""인증서 첫 발급일 조회 (NEW_CERT 신호): 등록일(RDAP)을 모르는 도메인의 나이를 어림한다.
+"""인증서 첫 발급일 조회 (NEW_CERT 신호): 등록일(RDAP)을 모르는 도메인의 나이를 어림함
 
-- .io·.de·.cn처럼 RDAP 서버가 없거나 조회에 실패한 도메인만 묻는다. 인증서 투명성 로그 검색(crt.sh, 키 없음).
-- crt.sh는 2~15초 걸리고 502·시간 초과도 잦다(그래서 몇 번 다시 묻는다).
-  응답을 오래 붙잡지 않도록 뒤에서 조회하고 WAIT_SECONDS까지만 기다린다.
-  그 안에 안 끝나면 이번에는 모르는 것으로 두고(pending), 다음 검사부터 결과를 쓴다.
-- 오래된 도메인도 이제야 https를 켰을 수 있으므로 '새 도메인'이라고 하지 않고 '인증서를 처음 받은 지'라고 알린다.
+- .io·.de·.cn처럼 RDAP 서버가 없거나 조회에 실패한 도메인만 물음. 인증서 투명성 로그 검색(crt.sh, 키 없음)
+- crt.sh는 2~15초 걸리고 502·시간 초과도 잦다(그래서 몇 번 다시 물음)
+  응답을 오래 붙잡지 않도록 뒤에서 조회하고 WAIT_SECONDS까지만 기다림
+  그 안에 안 끝나면 이번에는 모르는 것으로 두고(pending), 다음 검사부터 결과를 씀
+- 오래된 도메인도 이제야 https를 켰을 수 있으므로 '새 도메인'이라고 하지 않고 '인증서를 처음 받은 지'라고 알림
 """
 
 from __future__ import annotations
@@ -29,8 +29,8 @@ WAIT_SECONDS = 1.5
 LOOKUP_SECONDS = 20.0  # 조회 한 건의 전체 시간 상한
 ATTEMPTS = 3
 RETRY_PAUSE = 3.0
-RETRY_SECONDS = 600  # 실패하거나 기록이 없으면 이만큼 뒤에 다시 묻는다
-MAX_BYTES = 512_000  # 기록이 이보다 많으면 오래 쓴 도메인이다. 다 읽지 않는다 (서버 메모리)
+RETRY_SECONDS = 600  # 실패하거나 기록이 없으면 이만큼 뒤에 다시 물음
+MAX_BYTES = 512_000  # 기록이 이보다 많으면 오래 쓴 도메인임. 다 읽지 않음 (서버 메모리)
 MAX_PENDING = 20
 OLD = datetime(2000, 1, 1, tzinfo=UTC)
 
@@ -114,7 +114,7 @@ class CertAge:
             return False
 
     def pending(self, host: str) -> bool:
-        """아직 조회 중인지. 이때 나온 판정은 오래 캐시하지 않는다"""
+        """아직 조회 중인지. 이때 나온 판정은 오래 캐시하지 않음"""
         with self._lock:
             return rdap_domain(registrable_domain(host)) in self._pending
 

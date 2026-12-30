@@ -1,4 +1,4 @@
-"""2·3단계에서 쓰는 외부 연동.
+"""판정에 쓰는 저장소와 외부 연동.
 
 - blocklist: URLhaus 피드 + 사용자 신고 (Postgres blocklist_url, DB가 없으면 메모리)
 - safe_browsing: Google Safe Browsing Lookup (API 키가 있을 때만)
@@ -10,7 +10,7 @@
 - llm_judge: OpenAI 호환 → Groq → Gemini 순 (app.llm, 키가 없으면 판정하지 않음)
 - cache: URL·텍스트 판정과 위험 URL prefix 목록의 메모리 캐시
 
-서버 시작 시 app.main의 lifespan이 설정을 보고 실제 구현으로 바꿔 끼운다.
+서버 시작 시 app.main의 lifespan이 설정을 보고 실제 구현으로 바꿔 끼움
 """
 
 import hashlib
@@ -42,12 +42,12 @@ class CaseHit:
 
 
 EXCERPT_CHARS = 160
-# 원문(보도자료·생활법령)의 목록 기호. 발췌문에 그대로 두면 "□ 파밍 ○ 사기범이 ①…"처럼 읽기 어렵다
+# 원문(보도자료·생활법령)의 목록 기호. 발췌문에 그대로 두면 "□ 파밍 ○ 사기범이 ①…"처럼 읽기 어려움
 _BULLETS = re.compile(r"[□■○●◦◎◇◆▶▷►•※☞①②③④⑤⑥⑦⑧⑨⑩]+")
 
 
 class CaseSearch:
-    """마스킹한 메시지와 가장 비슷한 사례 청크를 찾아, 문서당 하나씩 유사도 순으로 돌려준다."""
+    """마스킹한 메시지와 가장 비슷한 사례 청크를 찾아, 문서당 하나씩 유사도 순으로 돌려줌"""
 
     def __init__(self, store: CaseStore | None = None, embedder: Embedder | None = None) -> None:
         self.store = store
@@ -59,9 +59,9 @@ class CaseSearch:
         chunks = self.store.search(self.embedder.embed([masked_text])[0], k * 4)
         best: dict[str, CaseHit] = {}
         seen_text: set[str] = set()
-        for c in chunks:  # 유사도 내림차순이므로 문서마다 처음 나온 청크가 가장 비슷하다
+        for c in chunks:  # 유사도 내림차순이므로 문서마다 처음 나온 청크가 가장 비슷함
             excerpt = " ".join(_BULLETS.sub(" ", c.content).split())
-            # 생활법령은 같은 본문을 여러 페이지(주소)에 싣는다. 주소가 달라도 본문이 같으면 한 번만
+            # 생활법령은 같은 본문을 여러 페이지(주소)에 싣음. 주소가 달라도 본문이 같으면 한 번만
             if c.url in best or excerpt in seen_text:
                 continue
             seen_text.add(excerpt)
@@ -73,8 +73,8 @@ class CaseSearch:
 
 
 class TtlCache:
-    """B-04 결과 캐시. 서버 한 대(uvicorn 프로세스 하나) 기준 메모리 구현이다.
-    서버를 여러 대로 늘리면 check_cache 테이블(db/schema.sql)로 옮긴다."""
+    """검사 결과 캐시. 서버 한 대(uvicorn 프로세스 하나) 기준 메모리 구현임
+    서버를 여러 대로 늘리면 check_cache 테이블(db/schema.sql)로 옮김"""
 
     def __init__(self, ttl_seconds: int = 86_400, max_items: int = 5_000) -> None:
         self.ttl = ttl_seconds
@@ -93,7 +93,7 @@ class TtlCache:
         return item[1]
 
     def set(self, key: str, value: Any, ttl_seconds: float | None = None) -> None:
-        # 가득 찼을 때 새 키만 가장 오래 넣은 것을 밀어낸다 (있는 키를 덮어쓸 때는 지울 필요가 없다)
+        # 가득 찼을 때 새 키만 가장 오래 넣은 것을 밀어냄 (있는 키를 덮어쓸 때는 지울 필요가 없음)
         if key not in self._store and len(self._store) >= self.max_items:
             self._store.pop(next(iter(self._store)))
         self._store[key] = (time.time() + (self.ttl if ttl_seconds is None else ttl_seconds), value)
@@ -115,5 +115,5 @@ llm_judge: Judge = NoJudge()
 classifier = None
 # 0점 메시지까지 분류 모델이 볼지 (settings.scam_classifier_wide)
 classifier_wide = True
-# URL 결과는 새 위협을 놓치지 않게 1시간, Safe Browsing 일치 결과는 cacheDuration까지만 둔다
+# URL 결과는 새 위협을 놓치지 않게 1시간, Safe Browsing 일치 결과는 cacheDuration까지만 둠
 cache = TtlCache(ttl_seconds=3_600)

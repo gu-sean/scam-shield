@@ -1,7 +1,7 @@
-"""학습에 쓰지 않은 새 문장(ml/fresh_test.tsv)으로 배포한 모델을 잰다.
+"""학습에 쓰지 않은 새 문장(ml/fresh_test.tsv)으로 배포한 모델을 잼
 
-교차 검증 수치(규칙만 83.0%·0.0% → 규칙 + 모델 0.85에서 98.0%·0.9%)가 처음 보는 말투에서도 유지되는지 보는 용도다.
-실제 서버가 쓰는 int8 ONNX 모델(app/models/scam_clf)을 그대로 읽는다. LLM은 끈 상태로 잰다.
+교차 검증 수치가 처음 보는 말투에서도 유지되는지 확인하는 용도.
+서버가 쓰는 int8 ONNX 모델(app/models/scam_clf)을 그대로 읽음. LLM은 끈 상태로 잼
 
     uv run python ml/eval_fresh.py [--show] [--file ml/fresh_test2.tsv]
 """
@@ -28,7 +28,8 @@ def load_fresh(path: Path = ROOT / "ml" / "fresh_test.tsv") -> list[tuple[int, s
         if not line or line.startswith("#"):
             continue
         label, text = line.split("\t", 1)
-        rows.append((0 if label == "normal" else 1, label, text))
+        # 여러 줄 문자는 \n으로 적어 둠
+        rows.append((0 if label == "normal" else 1, label, text.replace("\\n", "\n")))
     return rows
 
 

@@ -1,7 +1,7 @@
 import jsQR from 'jsqr';
 import { describe, expect, it } from 'vitest';
 import { maskText } from './mask';
-import { looksLikeTransferProof, MAX_PIXELS, ocrScale, qrUrl, tidyOcr } from './ocr-text';
+import { densest, inkiness, NO_INK, looksLikeTransferProof, MAX_PIXELS, ocrScale, qrUrl, tidyOcr } from './ocr-text';
 
 describe('읽은 글 다듬기', () => {
   it('빈 줄과 겹친 칸을 지운다', () => expect(tidyOcr('  안녕   하세요 \n\n \n반가워요\n')).toBe('안녕 하세요\n반가워요'));
@@ -16,6 +16,11 @@ describe('읽은 글 다듬기', () => {
     expect(tidyOcr('엄마\n나 폰 고장났어 이 번호로 연락해')).toBe('엄마\n나 폰 고장났어 이 번호로 연락해');
   });
 
+  it('말이 끝난 줄에는 다음 말풍선을 붙이지 않는다', () =>
+    expect(tidyOcr('코인으로 하루에 200만원 벌어요\n같이 해요 제가 가르쳐 줄게요\n관심 있으면 플랫폼 알려줄게요')).toBe(
+      '코인으로 하루에 200만원 벌어요\n같이 해요 제가 가르쳐 줄게요\n관심 있으면 플랫폼 알려줄게요',
+    ));
+
   it('보낸 시각은 앞말에 붙이지 않는다', () =>
     expect(tidyOcr('국가안전계좌로 자금을 옮기셔야 합니다\n오후 3:12')).toBe('국가안전계좌로 자금을 옮기셔야 합니다\n오후 3:12'));
 
@@ -27,7 +32,7 @@ describe('읽은 글 다듬기', () => {
   ])('꺾인 번호도 가려진다 %j', (raw, secret) => expect(maskText(tidyOcr(raw))).not.toContain(secret));
 
   it('꺾인 주소가 아니면 잇지 않는다', () => {
-    expect(tidyOcr('OK\nnaver.com 에서 확인하면 됩니다')).toBe('OK\nnaver.com 에서 확인하면 됩니다'); // 앞줄이 짧다
+    expect(tidyOcr('OK\nnaver.com 에서 확인하면 됩니다')).toBe('OK\nnaver.com 에서 확인하면 됩니다'); // 앞줄이 짧음
     expect(tidyOcr('여기로 들어오세요 naver.com\nabc.top 말고요')).toBe('여기로 들어오세요 naver.com\nabc.top 말고요');
     expect(tidyOcr('회의는 3시 B2\n1층 아닙니다')).toBe('회의는 3시 B2\n1층 아닙니다');
   });
@@ -48,7 +53,7 @@ describe('송금 확인 캡처', () => {
 });
 
 describe('QR', () => {
-  // scratch 인코더로 만든 25x25 그림 (https://naevr-login.localhost/)
+  // 25x25 QR 그림 (https://naevr-login.localhost/)
   const ROWS =
     '1fcfe7f 1046b41 175025d 174b65d 174ee5d 1047741 1fd557f 10900 1df0fc4 1f091c1 8c4947 131db12 1fe7bcb a0d1c9 10f50e7 ea2b12 1553bf8 1131b 1fd9b5b 105bf1b 175f9fa 1745b3c 1750d91 1056d1a 1fd5b23'.split(' ');
   it('그림에서 주소를 읽는다', () => {
@@ -77,5 +82,33 @@ describe('사진 크기 맞추기', () => {
   it('아주 긴 캡처는 메모리를 넘지 않게 줄인다', () => {
     const f = ocrScale(1080, 60_000);
     expect(1080 * 60_000 * f * f).toBeLessThanOrEqual(MAX_PIXELS + 1);
+  });
+});
+
+describe('inkiness', () => {
+  const [W, H] = [400, 300];
+  const draw = (dark: (x: number, y: number) => boolean) => Uint8Array.from({ length: W * H }, (_, i) => (dark(i % W, Math.floor(i / W)) ? 40 : 230));
+  it('빈 화면·색 번짐·네모 그림은 글이 없다고 본다', () => {
+    expect(inkiness(draw(() => false), W, H)).toBe(0);
+    expect(inkiness(Uint8Array.from({ length: W * H }, (_, i) => ((i % W) * 255) / W), W, H)).toBeLessThan(NO_INK);
+    expect(inkiness(draw((x, y) => x > 110 && x < 290 && y > 110 && y < 210), W, H)).toBeLessThan(NO_INK);
+  });
+  it('작은 글자 한 줄만 있어도 글이 있다고 본다', () => {
+    const letters = draw((x, y) => x > 100 && x < 200 && y > 100 && y < 120 && ((x >> 2) % 3 === 0 || (y >> 2) % 3 === 0));
+    expect(inkiness(letters, W, H)).toBeGreaterThan(NO_INK);
+  });
+});
+
+describe('densest', () => {
+  it('글자가 몰린 구석을 고르고, 그림 밖으로 나가지 않는다', () => {
+    const [W, H] = [1600, 1200];
+    const g = new Uint8Array(W * H).fill(255);
+    for (let y = 900; y < 1150; y += 1) for (let x = 1200; x < 1550; x += 1) if ((x >> 2) % 2) g[y * W + x] = 0;
+    const [x, y] = densest(g, W, H, 600, 600);
+    expect(x + 600).toBeGreaterThanOrEqual(1550);
+    expect(y + 600).toBeGreaterThanOrEqual(1150);
+    expect(x + 600).toBeLessThanOrEqual(W);
+    expect(y + 600).toBeLessThanOrEqual(H);
+    expect(densest(g, W, H, W, H)).toEqual([0, 0]);
   });
 });
