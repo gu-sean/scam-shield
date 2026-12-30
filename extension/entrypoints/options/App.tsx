@@ -15,11 +15,15 @@ import {
   PROVIDERS,
   saveLlmConfig,
   TEST_REQUEST,
-} from '@/lib/llm';
+} from '@/lib/text/llm';
 import { getSettings } from '@/lib/settings';
 
 type Status =
   { kind: 'idle' } | { kind: 'busy' } | { kind: 'ok'; message: string } | { kind: 'error'; message: string };
+
+/** 따로 정해 저장한 모델 이름. 다른 서비스로 바꾸면 맞지 않음 */
+const ownModel = (c: LlmConfig | null, p: LlmProvider) =>
+  c?.provider === p && c.model !== PROVIDERS[p].defaultModel ? c.model : '';
 
 export default function App() {
   const [saved, setSaved] = useState<LlmConfig | null>(null);
@@ -42,9 +46,6 @@ export default function App() {
   }, []);
 
   const info = PROVIDERS[provider];
-  /** 따로 정해 저장한 모델 이름. 다른 서비스로 바꾸면 맞지 않음 */
-  const ownModel = (c: LlmConfig | null, p: LlmProvider) =>
-    c?.provider === p && c.model !== PROVIDERS[p].defaultModel ? c.model : '';
 
   function submit(e: FormEvent) {
     e.preventDefault();

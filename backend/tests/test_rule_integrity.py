@@ -10,37 +10,42 @@ from pathlib import Path
 
 import pytest
 
-from app.detection import scoring
-from app.detection import text_rules as tr
+from app.detection import combos, context, rules, scoring, text_rules
+
+
+def _eval_files() -> list[Path]:
+    """규칙이 걸리는지 볼 평가 파일. LLM용과 주소 묶음은 뺌"""
+    root = Path(__file__).parents[1] / "eval"
+    return [*root.glob("*.tsv"), *(root / "holdout").glob("*.tsv")]
 
 
 def test_rule_codes_are_unique_and_distinct_from_helpers():
-    codes = [r.code for r in tr.RULES]
+    codes = [r.code for r in rules.RULES]
     assert [c for c, n in Counter(codes).items() if n > 1] == []
-    assert set(codes) & set(tr._HELPERS) == set()
+    assert set(codes) & set(combos._HELPERS) == set()
 
 
 def test_pairs_and_money_helpers_name_existing_codes():
-    known = {r.code for r in tr.RULES} | set(tr._HELPERS)
-    for left, right in tr.SCRIPT_PAIRS:
+    known = {r.code for r in rules.RULES} | set(combos._HELPERS)
+    for left, right in combos.SCRIPT_PAIRS:
         assert left and right
         assert (left | right) <= known, (left | right) - known
-    assert set(tr.MONEY_REQUEST_HELPERS) <= set(tr._HELPERS)
+    assert set(combos.MONEY_REQUEST_HELPERS) <= set(combos._HELPERS)
 
 
 def test_every_helper_is_used_by_a_pair_or_the_money_gate():
-    used = set().union(*(a | b for a, b in tr.SCRIPT_PAIRS)) | set(tr.MONEY_REQUEST_HELPERS)
-    assert set(tr._HELPERS) - used == set()
+    used = set().union(*(a | b for a, b in combos.SCRIPT_PAIRS)) | set(combos.MONEY_REQUEST_HELPERS)
+    assert set(combos._HELPERS) - used == set()
 
 
 def test_rules_have_labels_and_known_scam_types():
-    for r in tr.RULES:
+    for r in rules.RULES:
         assert r.label.strip(), r.code
         assert r.scam_type in {"phishing", "impersonation", "secondhand"}, r.code
 
 
 def test_lure_codes_are_rule_codes():
-    assert set(tr.LURE_CODES) <= {r.code for r in tr.RULES}
+    assert set(combos.LURE_CODES) <= {r.code for r in rules.RULES}
 
 
 def test_domain_signal_codes_have_weights():
@@ -49,7 +54,7 @@ def test_domain_signal_codes_have_weights():
 
 
 def test_domain_signal_codes_have_user_labels():
-    from app.pipeline import EXTRA_SIGNAL_LABELS
+    from app.checks.text import EXTRA_SIGNAL_LABELS
 
     for code in ("TYPOSQUAT", "BRAND_IN_DOMAIN", "IP_HOST", "IP_LIKE_HOST", "GOV_LOOKALIKE", "LURE_LINK"):
         assert EXTRA_SIGNAL_LABELS.get(code), code
@@ -79,7 +84,8 @@ def test_domain_signal_codes_have_user_labels():
 def test_rules_stay_fast_on_long_adversarial_text(text):
     # 서버는 2,000자까지만 받음. 정규식이 거꾸로 되짚기(backtracking)로 폭주하면 이 시간이 크게 는다(지금 10ms 안팎)
 
-    from app.detection.text_rules import analyze_text, extract_urls, money_request, sensitive_request
+    from app.detection.combos import money_request, sensitive_request
+    from app.detection.text_rules import analyze_text, extract_urls
 
     start = time.perf_counter()
     analyze_text(text)
@@ -100,7 +106,7 @@ def test_rules_stay_fast_on_long_adversarial_text(text):
     ],
 )
 def test_rules_unseen_in_eval_still_fire(code, text):
-    assert code in {s.code for s in tr.analyze_text(tr.rule_view(text))}
+    assert code in {s.code for s in text_rules.analyze_text(context.rule_view(text))}
 
 
 @pytest.mark.parametrize(
@@ -111,14 +117,14 @@ def test_rules_unseen_in_eval_still_fire(code, text):
     ],
 )
 def test_helpers_unseen_in_eval_still_match(helper, text):
-    assert tr._HELPERS[helper].search(tr.rule_view(text))
+    assert combos._HELPERS[helper].search(context.rule_view(text))
 
 
 def test_reward_bait_with_consult_ask_is_a_script_combo():
     text = "상품권 지급 대상자로 선정되셨습니다 상담이 필요합니다"
-    signals = tr.analyze_text(text)
+    signals = text_rules.analyze_text(text)
     assert "REWARD_BAIT" in {s.code for s in signals}
-    assert tr.script_combo(signals, text)
+    assert combos.script_combo(signals, text)
 
 
 def test_every_rule_fires_on_eval_or_has_an_example():
@@ -130,11 +136,11 @@ def test_every_rule_fires_on_eval_or_has_an_example():
 
     fired: set[str] = set()
     root = Path(__file__).parents[1]
-    for path in (*(root / "eval").glob("*.tsv"), root / "ml" / "fresh_test4.tsv"):
+    for path in (*_eval_files(), root / "ml" / "fresh_test4.tsv"):
         for line in path.read_text(encoding="utf-8").splitlines():
             if "\t" in line and not line.startswith("#"):
                 text = mask_text(line.split("\t", 1)[1].replace("\\n", "\n"))  # 서버처럼 번호를 가린 뒤 봄
-                fired |= {s.code for s in tr.analyze_text(tr.rule_view(text))}
+                fired |= {s.code for s in text_rules.analyze_text(context.rule_view(text))}
     with_example = {
         "PHOTO_LURE",
         "ADVANCE_FEE",
@@ -161,23 +167,24 @@ def test_every_rule_fires_on_eval_or_has_an_example():
         "GAMBLING_CONTACT", "GAMBLING_ACCOUNT_BAIT", "CASH_TO_OFFICIAL", "MAIL_TO_INVESTIGATOR",
         "GIG_CHAT_ID", "GOODS_TO_INVESTIGATOR", "MEET_DEPOSIT",
     }  # fmt: skip
-    assert {r.code for r in tr.RULES} - fired - with_example == set()
+    assert {r.code for r in rules.RULES} - fired - with_example == set()
 
 
 def test_every_script_pair_fires_on_eval_or_has_an_example():
     """조합(+30점)도 규칙처럼, 평가 파일의 메시지에 걸리거나 따로 예문 테스트가 있어야 함"""
-    from pathlib import Path
 
     fired: set[int] = set()
-    for path in (Path(__file__).parents[1] / "eval").glob("*.tsv"):
+    for path in _eval_files():
         for line in path.read_text(encoding="utf-8").splitlines():
             if "\t" not in line or line.startswith("#"):
                 continue
-            text = tr.rule_view(line.split("\t", 1)[1])
-            found = {s.code for s in tr.analyze_text(text)} | {c for c, p in tr._HELPERS.items() if p.search(text)}
-            fired |= {i for i, (who, ask) in enumerate(tr.SCRIPT_PAIRS) if found & who and found & ask}
+            text = context.rule_view(line.split("\t", 1)[1])
+            found = {s.code for s in text_rules.analyze_text(text)} | {
+                c for c, p in combos._HELPERS.items() if p.search(text)
+            }
+            fired |= {i for i, (who, ask) in enumerate(combos.SCRIPT_PAIRS) if found & who and found & ask}
     with_example = {(frozenset({"REWARD_BAIT"}), frozenset({"CONSULT_ASK"}))}  # test_reward_bait_with_consult_ask_…
-    missing = [pair for i, pair in enumerate(tr.SCRIPT_PAIRS) if i not in fired and pair not in with_example]
+    missing = [pair for i, pair in enumerate(combos.SCRIPT_PAIRS) if i not in fired and pair not in with_example]
     assert missing == []
 
 
@@ -201,7 +208,7 @@ def test_readme_rule_counts_match_code():
 
     m = re.search(r"규칙 (\d+)개 중 (\d+)개", _docs_text())
     assert m, "문서에 '규칙 N개 중 M개'가 없습니다"
-    assert (int(m.group(1)), int(m.group(2))) == (len(tr.RULES), sum(r.strong for r in tr.RULES))
+    assert (int(m.group(1)), int(m.group(2))) == (len(rules.RULES), sum(r.strong for r in rules.RULES))
 
 
 def test_readme_brand_and_shortener_counts_match_code():
@@ -217,23 +224,21 @@ def test_readme_brand_and_shortener_counts_match_code():
 
 def test_split_new_tactic_gate_matches_the_combined_pattern():
     # 속도 때문에 갈래별로 나눠 검사함. 나눈 결과가 원래 하나로 묶은 정규식과 같아야 함
-    import glob
-
-    assert len(tr._NEW_TACTIC_PARTS) > 50
-    for path in glob.glob(str(Path(__file__).resolve().parents[1] / "eval" / "*.tsv")):
-        for line in Path(path).read_text(encoding="utf-8").splitlines():
+    assert len(combos._NEW_TACTIC_PARTS) > 50
+    for path in _eval_files():
+        for line in path.read_text(encoding="utf-8").splitlines():
             if line.startswith("#") or "\t" not in line:
                 continue
-            view = tr.rule_view(line.split("\t", 1)[1])
-            assert tr.new_tactic_ask(view) == bool(tr._NEW_TACTIC_ASK.search(view)), line
+            view = context.rule_view(line.split("\t", 1)[1])
+            assert combos.new_tactic_ask(view) == bool(combos._NEW_TACTIC_ASK.search(view)), line
 
 
 def test_new_tactic_gate_is_fast_on_long_input():
     import time
 
-    text = tr.rule_view(("계좌 " * 7000)[:20000])
+    text = context.rule_view(("계좌 " * 7000)[:20000])
     start = time.perf_counter()
-    tr.new_tactic_ask(text)
+    combos.new_tactic_ask(text)
     assert time.perf_counter() - start < 0.1
 
 
@@ -244,8 +249,13 @@ def test_no_regex_lost_its_backslash():
     import re
 
     lost = re.compile(r"(?<![\\a-zA-Z])(?<![a-zA-Z]\))[sdbwn]\?|(?<![\\a-zA-Z])[sdw]\{|\[\^n\]")
-    patterns = [(r.code, r.pattern.pattern) for r in tr.RULES]
-    patterns += [("_NEW_TACTIC_ASK", p.pattern) for p in tr._NEW_TACTIC_PARTS]
-    patterns += [(name, v.pattern) for name, v in vars(tr).items() if isinstance(v, re.Pattern)]
+    patterns = [(r.code, r.pattern.pattern) for r in rules.RULES]
+    patterns += [("_NEW_TACTIC_ASK", p.pattern) for p in combos._NEW_TACTIC_PARTS]
+    patterns += [
+        (name, v.pattern)
+        for m in (text_rules, combos, context, rules.base)
+        for name, v in vars(m).items()
+        if isinstance(v, re.Pattern)
+    ]
     found = [(name, p[max(0, m.start() - 15) : m.end() + 10]) for name, p in patterns for m in lost.finditer(p)]
     assert not found, found

@@ -27,16 +27,17 @@ import {
   type Tone,
   UNCHECKED_LABEL,
   uncheckedSummary,
-} from '@/lib/copy';
-import { shownHost } from '@/lib/domain';
-import { helpLabel, helpPath, type Situation } from '@/lib/help';
+} from '@/lib/text/copy';
+import { shownHost } from '@/lib/site/domain';
+import { helpLabel, helpPath, type Situation } from '@/lib/text/help';
 import { hostOf } from '@/lib/history';
-import { ICONS, TONE_ICON } from '@/lib/icons';
-import { LINK_KIND, linkCopyText, type LinkOutcome, MAX_TEXT_LINKS, type TextLink } from '@/lib/link';
+import { ICONS, TONE_ICON } from '@/lib/view/icons';
+import { LINK_KIND, linkCopyText, type LinkOutcome, MAX_TEXT_LINKS, type TextLink } from '@/lib/site/link';
 import type { Message, ReportReply, TextCheckOutcome } from '@/lib/messages';
 
 /** lib/icons.ts의 고정 문자열만 넣음 */
 export function Icon({ svg }: { svg: string }) {
+  // biome-ignore lint/security/noDangerouslySetInnerHtml: 확장에 들어 있는 고정 그림만 넣음
   return <span className="icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
@@ -158,7 +159,7 @@ function Action({ text }: { text: string }) {
   );
 }
 
-/** 판정 머리. 페이지 위 창(lib/ui.ts mount)과 같은 구조 */
+/** 판정 머리. 페이지 위 창(lib/view/ui.ts mount)과 같은 구조 */
 function Head({ tone, name, title, summary }: { tone: Tone; name?: string; title: string; summary?: string }) {
   return (
     <div className="head">
@@ -206,7 +207,7 @@ export const showOpened = ({ currentTarget: details }: { currentTarget: HTMLDeta
   if (details.open) void details.scrollIntoView({ block: 'nearest' });
 };
 
-/** 판정 → 할 일 → 이유 순서. 페이지 위 결과 창(lib/ui.ts)과 같은 구조 */
+/** 판정 → 할 일 → 이유 순서. 페이지 위 결과 창(lib/view/ui.ts)과 같은 구조 */
 export function VerdictCard({ risk, score, title, label, summary, unchecked: told, flag, cut, points, pointStyle, actions, links = [], cases = [], help, asked, children, ref }: VerdictProps) {
   const unchecked = isUnchecked({ risk, summary: summary ?? '', unchecked: told });
   const tone = unchecked ? 'none' : risk;
@@ -276,7 +277,7 @@ export function VerdictCard({ risk, score, title, label, summary, unchecked: tol
   );
 }
 
-/** 점 뒤에서만 줄을 바꿈 (lib/ui.ts breakable) */
+/** 점 뒤에서만 줄을 바꿈 (lib/view/ui.ts breakable) */
 const breakable = (host: string) =>
   host.split(/(?<=\.)/).map((part, i) => (
     <Fragment key={i}>
@@ -310,7 +311,7 @@ function TextLinks({ links }: { links: TextLink[] }) {
   );
 }
 
-/** 링크 검사 결과. 페이지 위 창(lib/ui.ts showLinkResult)과 같은 구조 */
+/** 링크 검사 결과. 페이지 위 창(lib/view/ui.ts showLinkResult)과 같은 구조 */
 export function LinkCard({ outcome, title, asked, ref }: { outcome: LinkOutcome; title?: string; asked?: ReactNode; ref?: Ref<HTMLElement> }) {
   const { url, text, result: r } = outcome;
   const { hostname, port } = new URL(url);

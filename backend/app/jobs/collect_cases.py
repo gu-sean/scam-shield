@@ -20,14 +20,14 @@ import sys
 from collections import Counter
 from typing import Protocol
 
+from app.ai.embedding import BgeM3Embedder, Embedder
 from app.cases.chunking import split_chunks
 from app.cases.easylaw import EasylawClient
 from app.cases.korea_kr import RELEVANT_TITLE, KoreaKrClient, ListItem, Release
 from app.cases.store import CaseDoc, CaseStore, PostgresCaseStore, fingerprint
 from app.config import get_settings
-from app.db import open_pool
-from app.embedding import BgeM3Embedder, Embedder
 from app.jobs import utf8_console
+from app.stores.db import open_pool
 
 SEARCH_KEYWORDS = (
     "스미싱",

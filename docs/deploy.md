@@ -25,11 +25,24 @@
 - 컨테이너 메모리 상한: DB 256MB, API 400MB, Caddy 64MB
 - [자체 분류 모델](model.md)은 켬. API 약 245MB, VM 남은 메모리 약 420MB
   - 한 번에 하나만 실행. 2초 넘게 기다리면 그 요청은 규칙으로만 판정
-  - `model.onnx`는 저장소에 없음. 개발 PC의 `backend/app/models/scam_clf/`를 잃으면 다시 학습해야 함 (CPU 약 1시간 반~3시간)
+  - `model.onnx`는 저장소에 없음. 개발 PC의 `backend/app/models/scam_clf/`에 두며, 없으면 [Hugging Face에서 받음](model.md)
   - 모델이 바뀌면 `upload.ps1`이 VM 안 확률을 개발 PC와 비교하고, 다르면 올리지 않음
 - 상태 점검: 10분마다 `deploy/logs/status.log`. API 350MB 초과, 남은 메모리 150MB 미만, 응답 2초 초과, 디스크 85% 초과, 이틀 넘게 새 백업이 없으면 '경고'
 
-로컬 측정 (위험 URL 약 11.8만 건, 규칙·DB 경로만)
+## 서버 멈춤 알림
+
+구글 서버가 5분마다 `/health`를 확인해 내 Gmail로 알림 ([deploy/uptime-alert.gs](../deploy/uptime-alert.gs), 무료). VM이 통째로 꺼져도 알림이 옴.
+
+1. 알림을 받을 구글 계정으로 [script.google.com](https://script.google.com) → 새 프로젝트
+2. 파일 내용을 통째로 붙여넣고 저장 → 함수 `setup` 실행 → 권한 허용
+3. 시험 메일이 오고 `Scam Shield` 라벨이 붙으면 끝
+
+- 두 번 이어서 실패하면 한 번, 살아나면 한 번만 보냄
+- 끄기: 함수 `stop` 실행
+
+## 로컬 측정
+
+위험 URL 약 11.8만 건, 규칙·DB 경로만.
 
 | 상황 | 메모리 최대 | 응답 시간 |
 | --- | --- | --- |

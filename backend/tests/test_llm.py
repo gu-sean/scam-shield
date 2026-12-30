@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app import services
-from app.llm import (
+from app.ai.llm import (
     GEMINI_URL,
     GROQ_URL,
     ChainJudge,
@@ -313,7 +313,7 @@ def test_llm_not_called_for_zero_score_plain_talk(client):
 
 def test_prompt_covers_retold_calls_and_housing_fraud():
     # 규칙이 처음 보는 문장을 거의 못 잡는 두 분야(전화 이야기·집 계약)는 LLM 판정에 기댐
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("전화를 글로 옮겨", "인증번호·OTP", "등기부", "확정일자", "보증금 반환", "조심하라는 조언은 normal"):
         assert word in SYSTEM_PROMPT
@@ -321,112 +321,112 @@ def test_prompt_covers_retold_calls_and_housing_fraud():
 
 def test_prompt_covers_2026_second_half_tactics():
     # 규칙이 못 잡는 문장(가상계좌·eSIM 투자)과 새 사칭 수법은 LLM 판정에 기댐
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("명의 도용", "자산 검수", "보상금 수령 계좌", "휴대폰 렌탈", "eSIM", "가상계좌"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_deepfake_qr_and_hijacked_accounts():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("AI로 흉내", "계정을 빼앗", "핀번호", "QR", "OTP"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_secondhand_buyer_and_seller_tricks():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("정산", "타행", "탁송", "양도 기능", "선결제"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_work_mail_phishing():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("암호", "매크로", "회신", "메일로만", "사내 포털"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_romance_investment_and_side_job_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("영상통화", "예치금", "내부자", "충전", "가입비"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_fake_government_payouts():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("지원금", "인증서 비밀번호", "화면 공유", "주민센터"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_breach_compensation_and_hack_extortion():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("보상금", "착수금", "도용 방지", "협박"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_medical_impersonation():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("검진 결과", "입원비", "소개비", "병원 앱"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_pet_sale_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("반려동물", "이동장", "족보", "브리더"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_vehicle_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("카셰어링", "통행료", "견인", "교통민원24"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_education_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("국비", "자격증", "정답", "큐넷"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_customs_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("가산세", "통관부호", "유니패스", "보호 계좌"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_telecom_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("통신사", "유심", "개통비", "114"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_game_trade_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("게임 운영자", "문화상품권", "공식 거래소"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_donation_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("재난 성금", "기부금 영수증", "홈택스"):
         assert word in SYSTEM_PROMPT
 
 
 def test_prompt_covers_subscription_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("자동 갱신", "원격 지원 앱", "결제 관리"):
         assert word in SYSTEM_PROMPT
@@ -444,7 +444,7 @@ def test_reworded_subscription_scams_reach_llm(client):
 
 
 def test_prompt_covers_school_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("늘봄", "스쿨뱅킹", "인증 문자"):
         assert word in SYSTEM_PROMPT
@@ -462,7 +462,7 @@ def test_reworded_school_scams_reach_llm(client):
 
 
 def test_prompt_covers_land_and_lottery_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("공유 등기", "대리 입찰", "원천징수"):
         assert word in SYSTEM_PROMPT
@@ -489,7 +489,7 @@ def test_formal_payment_demand_reaches_llm(client):
 
 
 def test_prompt_covers_home_service_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("점검원", "렌탈", "견인"):
         assert word in SYSTEM_PROMPT
@@ -507,7 +507,7 @@ def test_reworded_home_service_scams_reach_llm(client):
 
 
 def test_prompt_covers_overseas_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("환율", "비자", "대포통장"):
         assert word in SYSTEM_PROMPT
@@ -524,7 +524,7 @@ def test_reworded_overseas_scams_reach_llm(client):
 
 
 def test_prompt_covers_home_access_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("도어락", "집이 비는", "아이 이름"):
         assert word in SYSTEM_PROMPT
@@ -542,7 +542,7 @@ def test_reworded_home_access_scams_reach_llm(client):
 
 
 def test_prompt_covers_wallet_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("복구 문구", "가스비", "서명"):
         assert word in SYSTEM_PROMPT
@@ -560,7 +560,7 @@ def test_reworded_wallet_scams_reach_llm(client):
 
 
 def test_prompt_covers_creator_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("공식 마크", "권리 침해", "크리에이터 센터"):
         assert word in SYSTEM_PROMPT
@@ -577,7 +577,7 @@ def test_reworded_creator_scams_reach_llm(client):
 
 
 def test_prompt_covers_arrears_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("번호판", "공급을 끊거나", "위택스"):
         assert word in SYSTEM_PROMPT
@@ -594,7 +594,7 @@ def test_reworded_arrears_scams_reach_llm(client):
 
 
 def test_prompt_covers_car_takeover_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("양도금", "대포차", "캐피탈사"):
         assert word in SYSTEM_PROMPT
@@ -611,7 +611,7 @@ def test_reworded_car_takeover_scams_reach_llm(client):
 
 
 def test_prompt_covers_wedding_and_sangjo_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("스드메", "상조", "부의금"):
         assert word in SYSTEM_PROMPT
@@ -628,7 +628,7 @@ def test_reworded_wedding_and_sangjo_scams_reach_llm(client):
 
 
 def test_prompt_covers_resale_and_free_sample_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("진품 확인", "택배비만", "래플"):
         assert word in SYSTEM_PROMPT
@@ -645,7 +645,7 @@ def test_reworded_resale_and_free_sample_scams_reach_llm(client):
 
 
 def test_prompt_covers_home_repair_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("교통비", "본인 부담금", "현찰"):
         assert word in SYSTEM_PROMPT
@@ -662,7 +662,7 @@ def test_reworded_home_repair_scams_reach_llm(client):
 
 
 def test_prompt_covers_farm_direct_food_scams():
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     for word in ("절임배추", "공동구매", "추가금"):
         assert word in SYSTEM_PROMPT
@@ -689,7 +689,7 @@ def test_reworded_farm_direct_scams_reach_llm(client):
 
 
 def test_leisure_booking_scams_the_rules_miss_reach_llm(client):
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     assert "부킹" in SYSTEM_PROMPT and "원데이 클래스" in SYSTEM_PROMPT
     services.llm_judge = FakeJudge(LlmVerdict(True, "예약 대행 사기입니다"))
@@ -711,7 +711,7 @@ def test_reworded_leisure_booking_scams_reach_llm(client):
 
 
 def test_data_recovery_prepay_reaches_llm(client):
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     assert "데이터 복구" in SYSTEM_PROMPT
     services.llm_judge = FakeJudge(LlmVerdict(True, "복구 선결제 사기입니다"))
@@ -726,7 +726,7 @@ def test_reworded_data_recovery_prepay_reaches_llm(client):
 
 
 def test_policy_fund_agency_fee_reaches_llm(client):
-    from app.llm import SYSTEM_PROMPT
+    from app.ai.llm import SYSTEM_PROMPT
 
     assert "정책자금" in SYSTEM_PROMPT
     services.llm_judge = FakeJudge(LlmVerdict(True, "정책자금 브로커 사기입니다"))

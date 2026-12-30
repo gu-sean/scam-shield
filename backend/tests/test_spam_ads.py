@@ -132,7 +132,7 @@ def test_ordinary_messages_with_similar_words_stay_low(client, text):
 
 
 def test_opinions_and_delivery_notices_skip_the_model():
-    from app.pipeline import harmless_topic
+    from app.checks.model import harmless_topic
 
     assert harmless_topic("탄핵은 당했지만 이렇게 법을 어기면 공무원들도 협조 안 해도 되는 건가요")
     assert harmless_topic("주문하신 상품을 현관 문 앞까지 배송 완료 하였습니다. 고객센터로 연락 주세요")

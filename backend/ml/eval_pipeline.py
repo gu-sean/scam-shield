@@ -14,12 +14,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app import pipeline, services  # noqa: E402
-from app.blocklist import MemoryBlocklistStore  # noqa: E402
+from app import services  # noqa: E402
+from app.ai.llm import NoJudge  # noqa: E402
+from app.checks import text as text_check  # noqa: E402
 from app.detection.masking import mask_text  # noqa: E402
-from app.llm import NoJudge  # noqa: E402
-from app.reports import MemoryReportStore  # noqa: E402
 from app.schemas import CheckTextRequest  # noqa: E402
+from app.stores.blocklist import MemoryBlocklistStore  # noqa: E402
+from app.stores.reports import MemoryReportStore  # noqa: E402
 
 
 class OofClassifier:
@@ -58,13 +59,13 @@ def run(rows, classifier, threshold: float, wide: float = 1.01) -> tuple[float, 
     services.domain_age = None
     services.llm_judge = NoJudge()
     services.classifier = classifier
-    pipeline.CLASSIFIER_THRESHOLD = threshold
-    pipeline.CLASSIFIER_WIDE_THRESHOLD = wide
+    text_check.CLASSIFIER_THRESHOLD = threshold
+    text_check.CLASSIFIER_WIDE_THRESHOLD = wide
     services.classifier_wide = wide <= 1
     hit = {0: 0, 1: 0}
     total = {0: 0, 1: 0}
     for y, text in rows:
-        risk = pipeline.check_text(CheckTextRequest(text=text[:2000])).risk
+        risk = text_check.check_text(CheckTextRequest(text=text[:2000])).risk
         total[y] += 1
         hit[y] += risk != "low"
     return hit[1] / total[1], hit[0] / total[0]

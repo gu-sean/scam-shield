@@ -22,12 +22,12 @@ from pathlib import Path
 
 from psycopg_pool import ConnectionPool
 
-from app.blocklist import Entry, PostgresBlocklistStore, url_hash
 from app.config import get_settings
-from app.db import open_pool
 from app.detection.masking import hash_identifier
 from app.jobs import utf8_console
 from app.jobs.evaluate import LABELS
+from app.stores.blocklist import Entry, PostgresBlocklistStore, url_hash
+from app.stores.db import open_pool
 
 REPORTED_FILE = Path(__file__).resolve().parents[2] / "eval" / "reported.tsv"
 SCAM_LABELS = sorted(LABELS - {"normal"})

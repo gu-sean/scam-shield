@@ -2,11 +2,12 @@
 
 from datetime import date
 
-from app import pipeline, services
+from app import services
+from app.ai.embedding import HashEmbedder
 from app.cases.chunking import classify, split_chunks
 from app.cases.korea_kr import ListItem, Release, parse_list, parse_view, view_url
 from app.cases.store import ChunkHit, MemoryCaseStore, fingerprint
-from app.embedding import HashEmbedder
+from app.checks import text as text_check
 from app.jobs.collect_cases import collect, discover
 
 RELEASE_TEXT = """금융위원회
@@ -129,7 +130,7 @@ def test_case_search_returns_one_hit_per_document_with_excerpt():
 
 def test_check_text_shows_similar_cases_without_scoring_them(client, monkeypatch):
     _search_ready()
-    monkeypatch.setattr(pipeline, "SIMILAR_CASE_DISPLAY_MIN", 0.0)
+    monkeypatch.setattr(text_check, "SIMILAR_CASE_DISPLAY_MIN", 0.0)
     text = "엄마 나 폰 액정 깨져서 이 번호로 연락해 상품권 좀 사줘"
     body = client.post("/v1/check/text", json={"text": text}).json()
     assert body["similar_cases"][0]["source"] == "금융위원회 (정책브리핑)"
@@ -142,7 +143,7 @@ def test_check_text_shows_similar_cases_without_scoring_them(client, monkeypatch
 
 def test_check_text_hides_cases_below_display_threshold(client, monkeypatch):
     _search_ready()
-    monkeypatch.setattr(pipeline, "SIMILAR_CASE_DISPLAY_MIN", 1.01)
+    monkeypatch.setattr(text_check, "SIMILAR_CASE_DISPLAY_MIN", 1.01)
     body = client.post("/v1/check/text", json={"text": "엄마 나 폰 액정 깨져서 이 번호로 연락해"}).json()
     assert body["similar_cases"] == []
 
@@ -154,7 +155,7 @@ def test_classify_ignores_trade_paragraphs_without_fraud_cues():
 
 def test_similar_cases_hidden_when_risk_is_low(client, monkeypatch):
     _search_ready()
-    monkeypatch.setattr(pipeline, "SIMILAR_CASE_DISPLAY_MIN", 0.0)
+    monkeypatch.setattr(text_check, "SIMILAR_CASE_DISPLAY_MIN", 0.0)
     plain = client.post("/v1/check/text", json={"text": "택배 잘 받았어 고마워"}).json()
     assert plain["signals"] == [] and plain["similar_cases"] == []
     weak = client.post("/v1/check/text", json={"text": "엄마 나 폰 고쳤어"}).json()
@@ -203,7 +204,7 @@ def test_case_titles_drop_bullets():
 
 def test_shown_cases_match_the_judged_scam_type_and_are_capped(client, monkeypatch):
     """가족 사칭에 '빗썸 오지급 스미싱' 같은 다른 유형의 사례를 붙이지 않음. 같은 유형이 더 아래에 있어도 찾음"""
-    monkeypatch.setattr(pipeline, "SIMILAR_CASE_DISPLAY_MIN", 0.0)
+    monkeypatch.setattr(text_check, "SIMILAR_CASE_DISPLAY_MIN", 0.0)
     services.case_search = services.CaseSearch(
         _FixedStore(
             [
@@ -224,13 +225,13 @@ def test_shown_cases_match_the_judged_scam_type_and_are_capped(client, monkeypat
 
 def test_no_cases_when_only_the_llm_found_it_suspicious(client, monkeypatch):
     """수법을 정하지 못한 '주의'(AI 판단만)는 어떤 사례가 맞는지 모르므로 붙이지 않음"""
-    from app.llm import LlmVerdict
+    from app.ai.llm import LlmVerdict
 
     class Risky:
         def judge(self, *a):
             return LlmVerdict(True, "모르는 사람이 송금을 부탁합니다")
 
-    monkeypatch.setattr(pipeline, "SIMILAR_CASE_DISPLAY_MIN", 0.0)
+    monkeypatch.setattr(text_check, "SIMILAR_CASE_DISPLAY_MIN", 0.0)
     monkeypatch.setattr(services, "llm_judge", Risky())
     services.case_search = services.CaseSearch(
         _FixedStore([_hit("파밍의 개념", "https://a/1", "impersonation", "파밍", 0.57)]), HashEmbedder()

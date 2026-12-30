@@ -4,9 +4,9 @@ import httpx
 import pytest
 
 from app import services
+from app.checks.files import FILE_SIGNALS
 from app.detection.scoring import WEIGHTS
-from app.files import FILE_SIGNALS
-from app.malware_bazaar import MalwareBazaar
+from app.lookups.malware_bazaar import MalwareBazaar
 
 SHA = "a" * 64
 

@@ -3,8 +3,8 @@
  * 텍스트는 마스킹한 본문 앞부분만, URL은 호스트만 남김 (경로·쿼리에 개인 정보가 들어갈 수 있음)
  */
 import { browser } from 'wxt/browser';
-import { wholeChars } from './mask';
-import type { Situation } from './help';
+import { wholeChars } from './text/mask';
+import type { Situation } from './text/help';
 
 export const HISTORY_MAX = 50;
 const PREVIEW_CHARS = 60;
@@ -17,7 +17,7 @@ export interface HistoryEntry {
   score: number;
   /** 텍스트: 마스킹한 본문 앞부분, URL·링크: 호스트, 파일: 번호를 가린 이름 */
   label: string;
-  /** 판단하지 못한 글(lib/copy.ts isUnchecked)이나 어디로 가는지 모르는 단축 주소 */
+  /** 판단하지 못한 글(lib/text/copy.ts isUnchecked)이나 어디로 가는지 모르는 단축 주소 */
   unchecked?: boolean;
   /** 판단한 이유. 검사한 글이 아니라 규칙의 설명 문구 (이 항목이 생기기 전 기록에는 없음) */
   reasons?: string[];

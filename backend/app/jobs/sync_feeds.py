@@ -11,12 +11,12 @@ import logging
 import sys
 from pathlib import Path
 
-from app.blocklist import open_postgres_store
 from app.config import get_settings
-from app.feeds import fetch_urlhaus_recent, parse_urlhaus_csv
 from app.jobs import utf8_console
-from app.reports import prune_reports
-from app.sightings import prune_sightings
+from app.lookups.feeds import fetch_urlhaus_recent, parse_urlhaus_csv
+from app.stores.blocklist import open_postgres_store
+from app.stores.reports import prune_reports
+from app.stores.sightings import prune_sightings
 
 PRUNE_AFTER_DAYS = 30
 

@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": { "includes": ["**", "!.output", "!.wxt", "!public"] },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "domains": { "react": "recommended" },
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        "noAutofocus": "off",
+        "useAriaPropsForRole": "off",
+        "useSemanticElements": "off"
+      },
+      "complexity": { "noCommaOperator": "off", "noImportantStyles": "off" },
+      "performance": { "useDomNodeTextContent": "off" },
+      "style": { "noDescendingSpecificity": "off", "noNonNullAssertion": "off" },
+      "suspicious": {
+        "noArrayIndexKey": "off",
+        "noAssignInExpressions": "off",
+        "noControlCharactersInRegex": "off",
+        "noFocusedTests": "off",
+        "noImplicitAnyLet": "off",
+        "noTemplateCurlyInString": "off"
+      }
+    }
+  }
+}

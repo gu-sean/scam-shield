@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
 
-// 사진 속 글자 읽기(lib/image.ts)에 쓰는 엔진과 학습 파일. 확장은 밖에서 코드를 받아 올 수 없어 함께 넣음 (약 8.5MB)
+// 사진 속 글자 읽기(lib/media/image.ts)에 쓰는 엔진과 학습 파일. 확장은 밖에서 코드를 받아 올 수 없어 함께 넣음 (약 8.5MB)
 // 큰 파일을 저장소에 두지 않도록 빌드할 때 node_modules에서 복사함
 const OCR_FILES = [
   'tesseract.js/dist/worker.min.js',
@@ -10,7 +10,7 @@ const OCR_FILES = [
   '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
 ];
 
-// 녹음 받아쓰기(lib/speech-worker.ts)의 실행 엔진 (약 14MB). 음성 모델은 사용자가 누를 때 따로 내려받음
+// 녹음 받아쓰기(lib/media/speech-worker.ts)의 실행 엔진 (약 14MB). 음성 모델은 사용자가 누를 때 따로 내려받음
 const SPEECH_FILES = [
   'onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
   'onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
@@ -48,7 +48,7 @@ export default defineConfig({
       cross_origin_opener_policy: { value: 'same-origin' },
       // 백그라운드가 분석 API를 CORS 없이 호출하기 위한 권한
       host_permissions: [`${new URL(apiBase).origin}/*`],
-      // 설정 화면에서 '내 AI 키'를 연결할 때만 그 회사 주소 하나를 허락받음 (lib/llm.ts PROVIDERS)
+      // 설정 화면에서 '내 AI 키'를 연결할 때만 그 회사 주소 하나를 허락받음 (lib/text/llm.ts PROVIDERS)
       optional_host_permissions: ['https://generativelanguage.googleapis.com/*', 'https://api.groq.com/*'],
     };
   },

@@ -4,10 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import services
-from app.db import open_pool
 from app.detection.masking import hash_identifier
 from app.main import app
-from app.sightings import (
+from app.stores.db import open_pool
+from app.stores.sightings import (
     SIGHTING_DAYS,
     SIGHTING_MIN,
     Checker,

@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, ".")
 
-from app.classifier import ScamClassifier  # noqa: E402
+from app.ai.classifier import ScamClassifier  # noqa: E402
 from app.detection.masking import mask_text  # noqa: E402
 
 

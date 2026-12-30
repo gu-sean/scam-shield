@@ -6,21 +6,21 @@ from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import feedback as feedback_mod
-from app import files, pipeline, services
-from app.blocklist import PREFIX_HEX_LEN, PostgresBlocklistStore, now_iso
+from app import services
+from app.ai.classifier import load_classifier
+from app.ai.embedding import BgeM3Embedder, bge_m3_downloaded
+from app.ai.llm import describe, judge_from_settings
 from app.cases.store import PostgresCaseStore
-from app.cert_age import CertAge
-from app.classifier import load_classifier
+from app.checks import files
+from app.checks import text as text_check
+from app.checks import url as url_check
 from app.config import get_settings
-from app.db import open_pool
 from app.detection.brands import BRANDS
-from app.domain_age import RdapDomainAge
-from app.embedding import BgeM3Embedder, bge_m3_downloaded
-from app.llm import describe, judge_from_settings
-from app.malware_bazaar import MalwareBazaar
+from app.lookups.cert_age import CertAge
+from app.lookups.domain_age import RdapDomainAge
+from app.lookups.malware_bazaar import MalwareBazaar
+from app.lookups.safe_browsing import SafeBrowsingClient
 from app.rate_limit import InstallId, SettingsDep
-from app.reports import PostgresReportStore, network_hash, reporter_hash
-from app.safe_browsing import SafeBrowsingClient
 from app.schemas import (
     BlocklistPrefixes,
     BrandOut,
@@ -34,7 +34,10 @@ from app.schemas import (
     IdentifierReport,
     ReportReceived,
 )
-from app.sightings import Checker, PostgresSightingStore, SightingKeys
+from app.stores.blocklist import PREFIX_HEX_LEN, PostgresBlocklistStore, now_iso
+from app.stores.db import open_pool
+from app.stores.reports import PostgresReportStore, network_hash, reporter_hash
+from app.stores.sightings import Checker, PostgresSightingStore, SightingKeys
 
 log = logging.getLogger("uvicorn.error")  # uvicorn이 이미 출력하도록 설정해 둔 로거
 
@@ -143,7 +146,7 @@ def blocklist_prefixes(response: Response) -> BlocklistPrefixes:
 
 @app.post("/v1/check/url", response_model=CheckUrlResponse)
 def check_url(req: CheckUrlRequest, _: InstallId) -> CheckUrlResponse:
-    return pipeline.check_url(req)
+    return url_check.check_url(req)
 
 
 @app.post("/v1/check/text", response_model=CheckTextResponse)
@@ -156,7 +159,7 @@ def check_text(
             f"텍스트는 {settings.max_text_length}자까지 검사할 수 있습니다.",
         )
     client_ip = request.client.host if request.client else None
-    return pipeline.check_text(req, Checker(reporter_hash(install_id), network_hash(client_ip)))
+    return text_check.check_text(req, Checker(reporter_hash(install_id), network_hash(client_ip)))
 
 
 @app.post("/v1/check/file", response_model=CheckFileResponse)

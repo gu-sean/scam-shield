@@ -80,7 +80,8 @@ def test_official_link_is_not_a_lure(client):
 
 def test_family_money_request_with_call_offer_is_not_a_script():
     """가족이 '저녁에 전화할게'라며 돈을 부탁하면 사칭 대본으로 보지 않음. 폰 고장 핑계가 있으면 여전히 대본임"""
-    from app.detection.text_rules import analyze_text, script_combo
+    from app.detection.combos import script_combo
+    from app.detection.text_rules import analyze_text
 
     honest = "엄마 이번 달 30만원만 보내줄 수 있어? 저녁에 전화할게"
     assert not script_combo(analyze_text(honest), honest)
@@ -108,7 +109,8 @@ def test_buyer_asking_for_safe_pay_link_is_not_flagged():
 )
 def test_holdout5_scripts_are_combos(text):
     """다섯 번째 홀드아웃에서 놓쳤던 말투 (호칭 '여보', 비밀번호 요구, 수수료 핑계, 직접 못 만남, 선착순 입금)"""
-    from app.detection.text_rules import analyze_text, script_combo
+    from app.detection.combos import script_combo
+    from app.detection.text_rules import analyze_text
 
     assert script_combo(analyze_text(text), text)
 
@@ -122,7 +124,8 @@ def test_fee_before_refund_is_extra_fee():
 
 
 def test_pay_then_ship_needs_delivery_only():
-    from app.detection.text_rules import analyze_text, script_combo
+    from app.detection.combos import script_combo
+    from app.detection.text_rules import analyze_text
 
     scam = "스위치 급처합니다 지방이라 택배만 가능해요 입금하시면 오늘 바로 발송"
     honest = "계좌번호 보내드릴게요 입금하시면 바로 발송할게요 송장 나오면 알려드릴게요"
@@ -131,7 +134,8 @@ def test_pay_then_ship_needs_delivery_only():
 
 
 def test_safe_pay_refusal_with_transfer_only_reaches_caution():
-    from app.detection.text_rules import analyze_text, script_combo
+    from app.detection.combos import script_combo
+    from app.detection.text_rules import analyze_text
 
     # 실제 중고나라 글에서 반복해 본 틀 (문구는 바꿔 적음)
     scam = "그래픽카드 팝니다 직거래 부산 안심안해요 택배가능 이체받아요"
@@ -382,8 +386,8 @@ def test_holdout10_rules_leave_everyday_talk_low(client, text):
 
 
 def test_rule_view_joins_split_letters_only_between_hangul():
+    from app.detection.context import rule_view
     from app.detection.masking import clean_text
-    from app.detection.text_rules import rule_view
 
     assert rule_view("송.금 해줘") == "송금 해줘"
     assert rule_view("인*증*번*호 / 카/톡/으/로 / 텔₩레₩그₩램") == "인증번호 / 카톡으로 / 텔레그램"
@@ -466,7 +470,7 @@ def test_pasted_chat_doubt_is_not_a_warning(client):
     )
     assert check(client, chat)["risk"] != "low"
     # 말머리 없는 여러 줄(뉴스·주변 경고)은 그대로 경고 문맥으로 봄
-    from app.detection.text_rules import warning_context
+    from app.detection.context import warning_context
 
     assert warning_context("요즘 이런 문자가 돈대\n엄마 나 폰 고장나서 돈 보내줘\n절대 보내지 마 사기래")
     assert not warning_context("[판매자] 택배만 돼요\n[나] 사기 아니죠? 조심해야 해서요")
@@ -1262,7 +1266,7 @@ def test_holdout31_synonym_widening_keeps_everyday_talk_low(client, text):
 
 
 def test_split_cost_does_not_ask_llm_at_zero_score():
-    from app.detection.text_rules import money_request, sensitive_request
+    from app.detection.combos import money_request, sensitive_request
 
     for text in ["어제 회식비 1인당 32,000원이야 총무 계좌로 보내줘", "더치페이 해서 각자 18,500원씩 토스로 보내줘"]:
         assert not money_request(text) and not sensitive_request(text)
@@ -1271,7 +1275,8 @@ def test_split_cost_does_not_ask_llm_at_zero_score():
 
 def test_split_cost_does_not_hide_impersonation():
     # 사칭 말(폰 고장)이 있으면 "각자"가 있어도 조합으로 봄
-    from app.detection.text_rules import analyze_text, script_combo
+    from app.detection.combos import script_combo
+    from app.detection.text_rules import analyze_text
 
     text = "엄마 나 폰 고장나서 친구 폰이야 각자 5만원씩 내 계좌로 보내줘"
     assert script_combo(analyze_text(text), text)
@@ -1410,7 +1415,7 @@ def test_holdout37_everyday_call_talk_stays_low(client, text):
 )
 def test_retold_call_demands_reach_llm_gate(text):
     # 규칙이 놓쳐도 LLM에는 물음 (점수는 주지 않는 관문)
-    from app.detection.text_rules import sensitive_request
+    from app.detection.combos import sensitive_request
 
     assert sensitive_request(text)
 
@@ -1424,7 +1429,7 @@ def test_retold_call_demands_reach_llm_gate(text):
     ],
 )
 def test_everyday_relayed_requests_skip_llm_gate(text):
-    from app.detection.text_rules import sensitive_request
+    from app.detection.combos import sensitive_request
 
     assert not sensitive_request(text)
 
@@ -1493,7 +1498,7 @@ def test_holdout39_housing_advice_stays_low(client, text):
     ],
 )
 def test_unseen_housing_fraud_reaches_llm_gate(text):
-    from app.detection.text_rules import sensitive_request
+    from app.detection.combos import sensitive_request
 
     assert sensitive_request(text)
 
@@ -1757,7 +1762,7 @@ def test_warnings_about_extortion_and_password_asks_are_not_flagged(client, text
 
 
 def test_class_action_fee_with_per_person_payout_still_reaches_the_llm():
-    from app.detection.text_rules import sensitive_request
+    from app.detection.combos import sensitive_request
 
     assert sensitive_request(
         "유출 피해 집단소송 참여자 모집 착수금 3만원만 입금하시면 1인당 100만원 배상 받아 드립니다"
@@ -5055,7 +5060,7 @@ def test_ipo_talk_stays_low(client, text):
 
 
 def test_owner_account_advice():
-    from app.pipeline import owner_account_advice
+    from app.checks.model import owner_account_advice
 
     assert owner_account_advice("임대인 본인 확인하시고 임대인 명의 계좌로 계약금 입금해 주세요")
     assert not owner_account_advice("임대인 명의 계좌인데 다른 분이 대기 중이라 오늘 안에 넣으셔야 해요")
@@ -5116,7 +5121,7 @@ def test_round6_ordinary_texts_are_quiet(client, text):
 
 
 def test_card_delivery_notice_only_without_contact_or_doubt():
-    from app.pipeline import card_delivery_notice
+    from app.checks.model import card_delivery_notice
 
     assert card_delivery_notice("신청하신 신용카드가 오늘 배송됩니다. 본인 수령만 가능하니 신분증 준비 부탁드립니다")
     for bait in (

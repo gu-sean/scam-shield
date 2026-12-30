@@ -6,8 +6,9 @@ from datetime import UTC, datetime
 
 import httpx
 
-from app import pipeline, services
-from app.domain_age import BOOTSTRAP_URL, RdapDomainAge, parse_bootstrap, parse_registration
+from app import services
+from app.checks import url as url_check
+from app.lookups.domain_age import BOOTSTRAP_URL, RdapDomainAge, parse_bootstrap, parse_registration
 
 NOW = datetime(2026, 12, 6, tzinfo=UTC).timestamp()
 BOOTSTRAP = {
@@ -87,7 +88,7 @@ def test_check_url_and_text_add_new_domain(client):
 
 
 def test_rdap_domain_normalizes_and_rejects_odd_hosts():
-    from app.domain_age import rdap_domain
+    from app.lookups.domain_age import rdap_domain
 
     assert rdap_domain("Example.COM") == "example.com"
     assert rdap_domain("한국.kr") == "xn--3e0b707e.kr"  # 한글 도메인도 조회함
@@ -112,13 +113,13 @@ class SlowAge:
 
 
 def test_slow_registries_share_one_time_limit(client, monkeypatch):
-    monkeypatch.setattr(pipeline, "AGE_WAIT_SECONDS", 0.3)
+    monkeypatch.setattr(url_check, "AGE_WAIT_SECONDS", 0.3)
     services.domain_age = slow = SlowAge()
     text = {"text": "확인 https://a-one.top/1 https://b-two.top/2 https://c-three.top/3"}
     began = time.monotonic()
     first = client.post("/v1/check/text", json=text).json()
     took = time.monotonic() - began
-    jobs = list(pipeline._age_jobs.values())
+    jobs = list(url_check._age_jobs.values())
     assert sorted(slow.asked) == ["a-one.top", "b-two.top", "c-three.top"]  # 한꺼번에 물음
     slow.release.set()
     for job in jobs:
@@ -129,21 +130,21 @@ def test_slow_registries_share_one_time_limit(client, monkeypatch):
 
 
 def test_late_answer_is_cached_only_briefly():
-    assert pipeline.result_ttl({}, [], late=True) == pipeline.PENDING_TTL
-    assert pipeline.result_ttl({}, []) is None
+    assert url_check.result_ttl({}, [], late=True) == url_check.PENDING_TTL
+    assert url_check.result_ttl({}, []) is None
 
 
 def test_too_many_waiting_lookups_are_skipped(monkeypatch):
-    monkeypatch.setattr(pipeline, "MAX_AGE_JOBS", 0)
+    monkeypatch.setattr(url_check, "MAX_AGE_JOBS", 0)
     services.domain_age = SlowAge()
-    jobs = pipeline.start_age_lookups(["https://a-one.top/"])
-    assert pipeline.age_reasons(jobs, time.monotonic() + 1) == ({}, True)
+    jobs = url_check.start_age_lookups(["https://a-one.top/"])
+    assert url_check.age_reasons(jobs, time.monotonic() + 1) == ({}, True)
     assert services.domain_age.asked == []
 
 
 def test_warning_is_not_delayed_when_age_cannot_change_it(client, monkeypatch):
-    monkeypatch.setattr(pipeline, "AGE_WAIT_SECONDS", 1.5)
-    monkeypatch.setattr(pipeline, "AGE_GRACE_SECONDS", 0.05)
+    monkeypatch.setattr(url_check, "AGE_WAIT_SECONDS", 1.5)
+    monkeypatch.setattr(url_check, "AGE_GRACE_SECONDS", 0.05)
     services.domain_age = slow = SlowAge()
 
     def timed(url: str) -> tuple[float, str]:
@@ -157,7 +158,7 @@ def test_warning_is_not_delayed_when_age_cannot_change_it(client, monkeypatch):
 
 
 def test_age_is_waited_for_when_it_can_change_the_risk(client, monkeypatch):
-    monkeypatch.setattr(pipeline, "AGE_GRACE_SECONDS", 0.0)
+    monkeypatch.setattr(url_check, "AGE_GRACE_SECONDS", 0.0)
     services.domain_age = slow = SlowAge()
     threading.Timer(0.3, slow.release.set).start()
     url = "https://plain-name.top/"

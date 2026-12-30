@@ -5,7 +5,9 @@ import httpx
 import pytest
 
 from app import services
-from app.blocklist import (
+from app.lookups.feeds import parse_urlhaus_csv
+from app.lookups.safe_browsing import ATTRIBUTION, SafeBrowsingClient
+from app.stores.blocklist import (
     Entry,
     MemoryBlocklistStore,
     PostgresBlocklistStore,
@@ -14,8 +16,6 @@ from app.blocklist import (
     normalize_url,
     open_postgres_store,
 )
-from app.feeds import parse_urlhaus_csv
-from app.safe_browsing import ATTRIBUTION, SafeBrowsingClient
 
 FIXTURE = Path(__file__).parent / "fixtures" / "urlhaus_recent.csv"
 

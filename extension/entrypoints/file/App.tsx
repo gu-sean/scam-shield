@@ -2,27 +2,27 @@
  * 사진·녹음·파일 검사 화면. 팝업은 파일 고르는 창이 뜨면 닫힐 수 있어 탭에서 띄움
  * - 파일: 여기서만 읽고 특징 코드와 해시만 넘김
  * - 사진: 글자와 QR을 읽어 보여 주고, '검사'를 눌러야 보냄
- * - 녹음(실험): 여기서 받아씀. 음성 모델은 눌러야 내려받음 (lib/speech.ts)
+ * - 녹음(실험): 여기서 받아씀. 음성 모델은 눌러야 내려받음 (lib/media/speech.ts)
  */
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { browser } from 'wxt/browser';
 import { CopyResult, ErrorNote, Icon, TextReports, LinkCard, VerdictCard, type VerdictProps } from '@/components/ui';
-import { AUTO_NOTE, FILE_LABEL, LLM_NOTE, notChecked, REPORTED_IDENTIFIER_NOTE, resultText, RISK_LABEL, UNCHECKED_LABEL } from '@/lib/copy';
-import { inspectFile } from '@/lib/file';
-import { helpFor, helpForFile } from '@/lib/help';
+import { AUTO_NOTE, FILE_LABEL, LLM_NOTE, notChecked, REPORTED_IDENTIFIER_NOTE, resultText, RISK_LABEL, UNCHECKED_LABEL } from '@/lib/text/copy';
+import { inspectFile } from '@/lib/media/file';
+import { helpFor, helpForFile } from '@/lib/text/help';
 import { shortName } from '@/lib/history';
-import { ICONS } from '@/lib/icons';
-import { readImage } from '@/lib/image';
+import { ICONS } from '@/lib/view/icons';
+import { readImage } from '@/lib/media/image';
 import type { CheckFileReply, CheckLinkReply, CheckTextReply, Message, TextCheckOutcome } from '@/lib/messages';
-import { MAX_CHECK, TOO_LONG_NOTE } from '@/lib/mask';
-import type { LinkOutcome } from '@/lib/link';
-import { looksLikeTransferProof, qrUrl } from '@/lib/ocr-text';
-import type { QrMark } from '@/lib/qr';
-import { pickFiles, takePhotos } from '@/lib/photos';
+import { MAX_CHECK, TOO_LONG_NOTE } from '@/lib/text/mask';
+import type { LinkOutcome } from '@/lib/site/link';
+import { looksLikeTransferProof, qrUrl } from '@/lib/media/ocr-text';
+import type { QrMark } from '@/lib/media/qr';
+import { pickFiles, takePhotos } from '@/lib/media/photos';
 import { getSettings } from '@/lib/settings';
-import { LISTEN_FAILED, MODEL_SIZE, modelReady, removeModel, SpeechCanceled, SpeechError, transcribe } from '@/lib/speech';
-import { isAudioName, MAX_SECONDS } from '@/lib/speech-text';
+import { LISTEN_FAILED, MODEL_SIZE, modelReady, removeModel, SpeechCanceled, SpeechError, transcribe } from '@/lib/media/speech';
+import { isAudioName, MAX_SECONDS } from '@/lib/media/speech-text';
 
 interface Verdict extends VerdictProps {
   hint: string;
@@ -162,7 +162,12 @@ export default function App() {
     };
   }, [readingPhoto]);
 
-  useEffect(() => () => previews.forEach((p) => URL.revokeObjectURL(p)), [previews]);
+  useEffect(
+    () => () => {
+      for (const p of previews) URL.revokeObjectURL(p);
+    },
+    [previews],
+  );
 
   // 결과는 화면 아래쪽에 생기므로 첫 결과로 옮겨 감
   useEffect(() => {

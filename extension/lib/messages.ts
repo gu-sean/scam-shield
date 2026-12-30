@@ -1,21 +1,21 @@
 /** 콘텐츠 스크립트·팝업 ↔ 백그라운드 메시지 형식 */
-import type { LocalSignal } from './domain';
+import type { LocalSignal } from './site/domain';
 import type { FeedbackKind, FileCheckResult, Risk, TextCheckResult, UrlCheckResult } from './api';
-import type { FileFacts } from './file';
-import type { Situation } from './help';
-import type { LinkOutcome, TextLink } from './link';
-import type { Identifier } from './mask';
+import type { FileFacts } from './media/file';
+import type { Situation } from './text/help';
+import type { LinkOutcome, TextLink } from './site/link';
+import type { Identifier } from './text/mask';
 
 export type Message =
   | { type: 'check-url'; url: string; localSignals: LocalSignal['code'][] }
   /** keep: 팝업이 도중에 닫혀도 결과를 남겨 둠 (lib/kept.ts) */
-  /** listing: 중고거래 판매 글 (lib/listing.ts forListing) */
+  /** listing: 중고거래 판매 글 (lib/site/listing.ts forListing) */
   | { type: 'check-text'; text: string; keep?: boolean; listing?: boolean }
   /** 들어가지 않고 주소만 검사함. keep: 팝업에 붙여넣은 글 (위와 같음) */
   | { type: 'check-link'; url: string; keep?: string }
   /** 이름은 이 브라우저의 검사 기록에만 씀. 서버로는 facts만 보냄 */
   | { type: 'check-file'; name: string; facts: FileFacts }
-  /** 이 페이지의 위험도. 검사하지 않았으면 null (lib/site.ts) */
+  /** 이 페이지의 위험도. 검사하지 않았으면 null (lib/site/site.ts) */
   | { type: 'ping' }
   /** 이 탭의 방패 아이콘 표시. low면 지움 */
   | { type: 'mark-tab'; risk: Risk }

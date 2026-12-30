@@ -6,11 +6,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import services
-from app.db import open_pool
 from app.detection.masking import hash_identifier
 from app.feedback import url_excerpt
 from app.main import app
-from app.reports import (
+from app.stores.db import open_pool
+from app.stores.reports import (
     REPORT_MIN_INSTALLS,
     FeedbackItem,
     MemoryReportStore,
@@ -156,7 +156,7 @@ def test_cached_result_refreshes_when_identifier_becomes_reported():
 
 
 def test_prune_reports_respects_retention(pg_reports):
-    from app.reports import PENDING_FEEDBACK_DAYS, VOTE_DAYS, prune_reports
+    from app.stores.reports import PENDING_FEEDBACK_DAYS, VOTE_DAYS, prune_reports
 
     store, value_hash = pg_reports
     for r in ("r1", "r2", "r3"):

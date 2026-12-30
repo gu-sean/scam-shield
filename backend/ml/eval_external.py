@@ -17,7 +17,7 @@ import numpy as np  # noqa: E402
 from eval_pipeline import run  # noqa: E402
 from external import korean_message  # noqa: E402
 
-from app.classifier import CLASSIFIER_THRESHOLD, MODEL_DIR, ScamClassifier  # noqa: E402
+from app.ai.classifier import CLASSIFIER_THRESHOLD, MODEL_DIR, ScamClassifier  # noqa: E402
 from app.detection.masking import mask_text  # noqa: E402
 
 

@@ -3,7 +3,7 @@
 import pytest
 
 from app import services
-from app.classifier import (
+from app.ai.classifier import (
     CLASSIFIER_THRESHOLD,
     CLASSIFIER_WIDE_THRESHOLD,
     MODEL_DIR,
@@ -13,7 +13,7 @@ from app.classifier import (
     is_reply,
     load_classifier,
 )
-from app.llm import LlmVerdict
+from app.ai.llm import LlmVerdict
 
 GRAY_FAMILY = "이모 나 지금 급한 일 생겨서 그런데 오늘만 50만원 빌려줄 수 있어? 내일 바로 갚을게"
 GRAY_LINK = "[관리사무소] 소방 점검 예약 apt-check.click"
@@ -51,15 +51,15 @@ def test_model_agreement_raises_strong_phrase_to_high(client):
 
 
 def test_busy_model_falls_back_to_rules_and_is_not_cached(client, monkeypatch):
-    from app import pipeline
+    from app.checks import model as model_check
 
-    monkeypatch.setattr(pipeline, "MODEL_WAIT_SECONDS", 0.01)
+    monkeypatch.setattr(model_check, "MODEL_WAIT_SECONDS", 0.01)
     services.classifier = FakeClassifier(0.99)
-    assert pipeline._model_slot.acquire(timeout=1)  # 다른 요청이 모델을 쓰는 중
+    assert model_check._model_slot.acquire(timeout=1)  # 다른 요청이 모델을 쓰는 중
     try:
         busy = _check(client, GRAY_FAMILY)
     finally:
-        pipeline._model_slot.release()
+        model_check._model_slot.release()
     assert busy["risk"] == "caution" and "자체 AI 모델: 사기 문장과 비슷함" not in busy["signals"]
     # 한가해지면 같은 글도 다시 모델까지 봄 (바빴던 결과를 캐시하지 않음)
     assert _check(client, GRAY_FAMILY)["risk"] == "high"

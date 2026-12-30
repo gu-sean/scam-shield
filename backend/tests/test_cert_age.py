@@ -7,9 +7,9 @@ import httpx
 import pytest
 
 from app import services
-from app.cert_age import ATTEMPTS, MAX_BYTES, CertAge, first_issued
+from app.checks.url import PAGE_SIGNALS
 from app.detection.scoring import WEIGHTS
-from app.pipeline import PAGE_SIGNALS
+from app.lookups.cert_age import ATTEMPTS, MAX_BYTES, CertAge, first_issued
 from tests.test_domain_age import make_client
 
 NOW = datetime(2026, 12, 22, tzinfo=UTC).timestamp()

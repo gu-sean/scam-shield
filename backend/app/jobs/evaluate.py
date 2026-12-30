@@ -9,8 +9,8 @@
     uv run python -m app.jobs.evaluate --cases    # 규칙 + 유사 사례
     uv run python -m app.jobs.evaluate --cases --llm   # 규칙 + 유사 사례 + LLM
     uv run python -m app.jobs.evaluate --show test
-    uv run python -m app.jobs.evaluate --file eval/holdout.tsv --show all   # 조정에 쓰지 않은 최종 확인용
-    uv run python -m app.jobs.evaluate --file eval/holdout*.tsv --llm      # 여러 파일을 한 표로 (규칙만과 비교)
+    uv run python -m app.jobs.evaluate --file eval/holdout/holdout.tsv --show all   # 조정에 쓰지 않은 최종 확인용
+    uv run python -m app.jobs.evaluate --file eval/holdout/*.tsv --llm      # 여러 파일을 한 표로 (규칙만과 비교)
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from app import pipeline, services
+from app import services
+from app.checks import text as text_check
 from app.jobs import utf8_console
 from app.schemas import CheckTextRequest
 
@@ -103,7 +104,7 @@ def run(examples: list[Example], gap_seconds: float = 0.0) -> list[Outcome]:
         for ex in examples:
             services.cache.clear()
             before = counter.calls
-            r = pipeline.check_text(CheckTextRequest(text=ex.text))
+            r = text_check.check_text(CheckTextRequest(text=ex.text))
             asked = counter.calls > before
             outcomes.append(Outcome(ex, r.risk, r.score, tuple(r.signals), len(r.similar_cases), r.llm_used, asked))
             if asked and gap_seconds:
@@ -191,10 +192,10 @@ def summary_row(path: Path, outcomes: list[Outcome]) -> str:
 
 
 def enable_case_search():  # -> ConnectionPool
+    from app.ai.embedding import BgeM3Embedder, bge_m3_downloaded
     from app.cases.store import PostgresCaseStore
     from app.config import get_settings
-    from app.db import open_pool
-    from app.embedding import BgeM3Embedder, bge_m3_downloaded
+    from app.stores.db import open_pool
 
     pool = open_pool(get_settings().database_url, "eval")
     if pool is None or not bge_m3_downloaded():
@@ -222,8 +223,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     services.safe_browsing = None
     if args.llm:  # 키부터 봄: DB 연결을 연 뒤에 끝내면 연결 스레드가 남음
+        from app.ai.llm import NoJudge, describe, judge_from_settings
         from app.config import get_settings
-        from app.llm import NoJudge, describe, judge_from_settings
 
         services.llm_judge = judge_from_settings(get_settings())
         if isinstance(services.llm_judge, NoJudge):
@@ -231,7 +232,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"LLM: {describe(services.llm_judge)}", flush=True)
     pool = enable_case_search() if args.cases else None
     gap = args.llm_gap if args.llm else 0.0
-    # PowerShell은 eval/holdout*.tsv 같은 별표를 풀어 주지 않으므로 여기서 처리함
+    # PowerShell은 eval/holdout/*.tsv 같은 별표를 풀어 주지 않으므로 여기서 처리함
     files: list[Path] = []
     for path in args.file:
         files += sorted(path.parent.glob(path.name)) if any(c in path.name for c in "*?[") else [path]

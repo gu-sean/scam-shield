@@ -12,6 +12,10 @@
 - 받은 문자·채팅·사진·녹음·파일을 검사해 위험도와 할 일을 안내
 - 전화번호·계좌번호는 확장 안에서 가린 뒤 분석
 
+<p align="center">
+  <img src="docs/images/screens.png" alt="사이트 경고창, 메시지 검사 결과, 지금 사이트, 검사 기록 화면" width="820">
+</p>
+
 ## 주요 기능
 
 | 기능 | 설명 |
@@ -30,6 +34,10 @@
 | **신고** | 틀린 판정, 놓친 사이트, 사기에 쓰인 번호·계좌 (번호는 해시로만 전송) |
 
 ## 판단 방법
+
+<p align="center">
+  <img src="docs/images/architecture.png" alt="브라우저 안에서 읽고 번호를 가린 뒤, 서버가 규칙과 자체 AI 모델로 판단하는 흐름" width="820">
+</p>
 
 1. **확장 안 규칙**: 보호 브랜드 38곳의 유사 도메인, 과태료·부고를 흉내 낸 주소 등. 걸리지 않으면 서버에 묻지 않음
 2. **서버 규칙과 위험 목록**: 사기 문구, URLhaus, Google 세이프 브라우징, 도메인 생성일로 점수를 매김
@@ -55,7 +63,7 @@
 
 - **방문 기록**: 보내지 않음. 확장 안 규칙에 걸린 사이트의 주소만 서버에 물음
 - **글**: 검사를 누른 글만, 번호·이메일을 가린 뒤 보냄. 원문은 저장하지 않음
-- **사진·녹음·파일**: 브라우저 안에서만 읽음. 읽은 글이나 파일 해시만 보냄
+- **사진·녹음·파일**: 브라우저 안에서만 읽음. 보내는 것은 읽은 글과, 파일의 해시·형식·수상한 점 이름뿐
 - **위험한 글 속 번호**: 암호화한 값으로 7일 동안만 셈
 - 전문: [개인정보처리방침](docs/privacy.md)
 
@@ -78,12 +86,19 @@ cd backend; uv sync; uv run uvicorn app.main:app --reload  # API: http://localho
 cd extension; npm install; npm run dev                     # 확장 개발 모드
 ```
 
-- 테스트: 서버 `uv run pytest`, 확장 `npm test`, 실제 Chrome `npm run e2e`
+- 테스트: 서버 `uv run pytest`, 확장 `npm run lint`·`npm test`, 실제 Chrome `npm run e2e`
+- 자체 AI 모델 파일(약 110MB)은 저장소에 없음. 없으면 규칙만으로 판정하므로 위 성능보다 낮음 ([받는 방법](docs/model.md#모델-파일-받기올리기-hugging-face))
+- 폴더 구조와 규칙: [개발 안내](docs/development.md)
 
 | 영역 | 사용 기술 |
 | --- | --- |
-| 확장 | WXT, React 19, TypeScript, Vitest, tesseract.js, transformers.js |
+| 확장 | WXT, React 19, TypeScript, Vitest, Biome, tesseract.js, transformers.js |
 | 서버 | FastAPI, psycopg, onnxruntime, uv, pytest, ruff |
 | 데이터 | PostgreSQL 17 + pgvector |
 | 외부 연동 | URLhaus, MalwareBazaar, Google Safe Browsing, RDAP, crt.sh |
 | 운영 | Oracle Cloud 무료 VM, Docker Compose, Caddy |
+
+## 라이선스
+
+- 코드: [MIT](LICENSE)
+- 확장에 함께 담은 라이브러리: [licenses.txt](extension/public/licenses.txt)

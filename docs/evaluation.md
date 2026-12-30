@@ -9,7 +9,7 @@
 | 파일 | 쓰임 |
 | --- | --- |
 | `messages.tsv` | 규칙 조정용 (줄 해시로 dev 80% / test 20%) |
-| `holdout*.tsv` | 규칙을 고치기 전에 먼저 재는 묶음 (수법별, 같은 낱말의 정상 메시지 포함) |
+| `holdout/` | 규칙을 고치기 전에 먼저 재는 묶음 (수법별, 같은 낱말의 정상 메시지 포함) |
 | `everyday.tsv`, `adversarial_suffix.tsv` | 일상 대화 오탐, 끝에 당부를 붙인 사기 |
 | `llm/` | 규칙이 못 잡는 문장 (LLM 효과 측정) |
 | `urls/`, `real_sites.txt` | 사칭 도메인, 실제 사이트 |

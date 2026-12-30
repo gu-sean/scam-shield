@@ -2,12 +2,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import services
-from app.blocklist import MemoryBlocklistStore
-from app.llm import NoJudge
+from app.ai.llm import NoJudge
 from app.main import app
 from app.rate_limit import limiter
-from app.reports import MemoryReportStore
-from app.sightings import MemorySightingStore
+from app.stores.blocklist import MemoryBlocklistStore
+from app.stores.reports import MemoryReportStore
+from app.stores.sightings import MemorySightingStore
 
 
 @pytest.fixture(autouse=True)

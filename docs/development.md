@@ -17,7 +17,7 @@ cd extension; npm install; npm run dev                     # 확장이 설치된
 
 ```powershell
 cd backend; uv run ruff check .; uv run pytest
-cd extension; npm run compile; npm test
+cd extension; npm run lint; npm run compile; npm test
 cd extension; $env:VITE_E2E="1"; npm run build; npm run e2e   # API를 localhost:8000에 띄운 뒤
 ```
 
@@ -33,6 +33,29 @@ cd extension; $env:VITE_E2E="1"; npm run build; npm run e2e   # API를 localhost
 | `E2E_RULES_ONLY=1` | 자체 AI 모델 없이 띄운 서버로 시험 (CI) |
 | `E2E_SHOTS=1` | 화면 사진을 `extension/e2e-*.png`로 저장 |
 | `E2E_SPEECH=<모델 폴더>;<녹음.wav>` | 받아쓰기까지 확인. 빌드할 때 `VITE_MODEL_HOST=http://127.0.0.1:8769/`도 필요 |
+
+## 폴더 구조
+
+```text
+backend/app/
+  main.py          API 경로
+  checks/          검사 한 건의 판정: text(글), url(주소), files(파일), model(자체 모델), advice(안내 문구)
+  detection/       규칙: rules/(문구 규칙표), combos(조합), context(조심하라는 글 가리기), domain(주소), masking(번호 가리기)
+  lookups/         외부 조회: 세이프 브라우징, 도메인 생성일, 인증서, 악성 파일
+  stores/          DB: 위험 목록, 신고, 번호 집계
+  ai/              자체 분류 모델, LLM, 임베딩
+  cases/  jobs/    실제 사례 수집, 주기 작업과 운영자 도구
+backend/eval/      평가 문장 (holdout/: 규칙을 고치기 전에 재는 묶음)
+backend/ml/        모델 학습과 관문
+extension/
+  entrypoints/     화면과 백그라운드
+  components/      화면 부품
+  lib/             site/(사이트·링크·판매 글), text/(문구·가리기·AI), media/(사진·녹음·파일), view/(페이지 위 창)
+  scripts/e2e/     실제 크롬 시험 (e2e.mjs가 순서대로 돌림)
+```
+
+- 문구 규칙은 `detection/rules/`에서 가장 가까운 주제 파일에 더함. 파일 순서가 화면에 보이는 이유의 순서임
+- 확장 코드 검사는 Biome(`extension/biome.json`). 줄 정리는 끄고 오류만 봄
 
 ## API
 
@@ -62,7 +85,7 @@ cd extension; $env:VITE_E2E="1"; npm run build; npm run e2e   # API를 localhost
 - IP 주소, `@` 앞에 진짜 주소, 값싼 도메인에 붙인 과태료·부고·결제 이름
 - 안내하는 공식 주소: 그 브랜드의 공식 도메인 중 흉내 낸 이름과 가장 가까운 것
 
-**가짜 로그인 화면 찾기** (`extension/lib/page.ts`, 기본 꺼짐): 주소가 멀쩡한 해킹된 사이트용
+**가짜 로그인 화면 찾기** (`extension/lib/site/page.ts`, 기본 꺼짐): 주소가 멀쩡한 해킹된 사이트용
 
 | 신호 | 점수 | 뜻 |
 | --- | --- | --- |
@@ -81,14 +104,14 @@ cd extension; $env:VITE_E2E="1"; npm run build; npm run e2e   # API를 localhost
 | 당근 | `/kr/buy-sell/<제목-글ID>/` | 같음 |
 | 번개장터 | `/products/<번호>` | 본문(`main`) 글자 중 추천 상품 앞까지 |
 
-- 화면 구조(클래스 이름)에 기대지 않음. 사이트가 바뀌면 `extension/lib/listing.ts`의 `LISTING_SITES`, `TAIL_MARKERS`를 고침
+- 화면 구조(클래스 이름)에 기대지 않음. 사이트가 바뀌면 `extension/lib/site/listing.ts`의 `LISTING_SITES`, `TAIL_MARKERS`를 고침
 - 근거가 AI 모델 하나뿐이면 경고 대신 "확인이 필요합니다" (`forListing`)
 
 ## 글 판정
 
-`backend/app/pipeline.py`의 `check_text`. 40점 이상 '주의', 70점 이상 '위험도 높음'.
+`backend/app/checks/text.py`의 `check_text`. 40점 이상 '주의', 70점 이상 '위험도 높음'.
 
-1. **문구 규칙** (`detection/text_rules.py`): 문구당 +10(최대 +30), 같은 유형 3개 이상 +20
+1. **문구 규칙** (`detection/rules/`): 문구당 +10(최대 +30), 같은 유형 3개 이상 +20
    - 비튼 글자("송.금", "카/톡", 전각·보이지 않는 문자)는 되돌려 읽음
    - 진짜 알림과 문구가 같은 사기는 일반 전화번호·비공식 링크 같은 조건이 함께 있을 때만 셈
 2. **조합 점수**
@@ -121,16 +144,16 @@ cd extension; $env:VITE_E2E="1"; npm run build; npm run e2e   # API를 localhost
 | [assets/ui.css](../extension/assets/ui.css) | 버튼·스위치·결과 카드 등 공통 모양 |
 | [assets/page.css](../extension/assets/page.css) | 탭으로 여는 화면의 배치 |
 | [components/ui.tsx](../extension/components/ui.tsx) | 결과 카드·스위치·아이콘 |
-| [lib/ui.ts](../extension/lib/ui.ts) | 페이지 위 창 (Shadow DOM, 같은 CSS) |
-| [lib/copy.ts](../extension/lib/copy.ts) | 화면 문구 |
-| [lib/help.ts](../extension/lib/help.ts) | "이미 돈이나 정보를 보냈어요"의 상황 5가지와 근거. 절차가 바뀌면 여기만 고침 |
+| [lib/view/ui.ts](../extension/lib/view/ui.ts) | 페이지 위 창 (Shadow DOM, 같은 CSS) |
+| [lib/text/copy.ts](../extension/lib/text/copy.ts) | 화면 문구 |
+| [lib/text/help.ts](../extension/lib/text/help.ts) | "이미 돈이나 정보를 보냈어요"의 상황 5가지와 근거. 절차가 바뀌면 여기만 고침 |
 
 **결과**
 
 - 순서: 판정 → 검사한 글 → 할 일 → 이유(접어 둠) → 신고·주의 문구
 - 색: 높음 빨강, 주의 노랑, 의심할 점 없음 옅은 남색, 판단하지 못함·오류 회색. 초록은 공식 사이트에만. 글자와 방패 모양으로도 구별
 - 점수는 '주의' 이상에서 이유를 펼쳤을 때만 표시 (0점은 안전 보장으로 읽힘). 검사하지 않은 것을 안전하다고 쓰지 않음
-- 할 일은 행동("돈을 보내지 마세요")을 굵게 먼저, 까닭은 아래에 가늘게 (`lib/copy.ts` splitAction). 서버 문구는 한 줄에 행동 하나가 들어가게 씀
+- 할 일은 행동("돈을 보내지 마세요")을 굵게 먼저, 까닭은 아래에 가늘게 (`lib/text/copy.ts` splitAction). 서버 문구는 한 줄에 행동 하나가 들어가게 씀
 - 쉬운 말: 도메인 → 주소, IP 주소 → 숫자로 된 주소, 확장자 → 파일 종류. 꼭 필요한 용어는 "바꾼 값(해시)"처럼 괄호에 넣음
 - 결과 문장은 `glue`로 그려 괄호와 조사, "이 글"·"볼 수 있습니다"가 줄 사이에서 끊기지 않게 함 (복사하는 글에는 쓰지 않음)
 - "결과 복사"에 검사한 글은 넣지 않음
@@ -154,13 +177,13 @@ cd extension; $env:VITE_E2E="1"; npm run build; npm run e2e   # API를 localhost
 
 - 대비: 글자 4.5:1, 조작부 테두리·초점 3:1 이상
 - 어두운 화면, 큰 글씨, 움직임 줄이기, 고대비, 400% 확대, 키보드 조작 지원
-- 서버 문자열과 페이지 글은 `textContent`로만 넣음. 아이콘은 [lib/icons.ts](../extension/lib/icons.ts)의 고정 SVG만 씀
+- 서버 문자열과 페이지 글은 `textContent`로만 넣음. 아이콘은 [lib/view/icons.ts](../extension/lib/view/icons.ts)의 고정 SVG만 씀
 
 ## 파일 검사
 
-- 확장(`lib/file.ts`): 형식·이름·압축 목록·APK 권한·웹 문서와 PDF의 수상한 점을 코드로 바꿈. 서버로는 SHA-256, 형식, 코드만 보냄
-- 서버(`app/files.py`): 코드의 뜻과 안내. 메시지로 받은 APK는 그것만으로 '주의', 위험 권한마다 +20
-- 해시 조회(`app/malware_bazaar.py`): 비영리만 무료, 대량 조회와 모델 학습 사용 금지
+- 확장(`lib/media/file.ts`): 형식·이름·압축 목록·APK 권한·웹 문서와 PDF의 수상한 점을 코드로 바꿈. 서버로는 SHA-256, 형식, 코드만 보냄
+- 서버(`app/checks/files.py`): 코드의 뜻과 안내. 메시지로 받은 APK는 그것만으로 '주의', 위험 권한마다 +20
+- 해시 조회(`app/lookups/malware_bazaar.py`): 비영리만 무료, 대량 조회와 모델 학습 사용 금지
 
 | 종류 | 읽는 것 |
 | --- | --- |
@@ -174,10 +197,10 @@ cd extension; $env:VITE_E2E="1"; npm run build; npm run e2e   # API를 localhost
 
 ## 사진 검사
 
-- `lib/image.ts`: QR(`lib/qr.ts`가 하나씩 떼어 `jsqr`로) → 줄 쌓기(`lib/ocr-flat.ts`) → 글자(`tesseract.js`, 한국어+영어)
+- `lib/media/image.ts`: QR(`lib/media/qr.ts`가 하나씩 떼어 `jsqr`로) → 줄 쌓기(`lib/media/ocr-flat.ts`) → 글자(`tesseract.js`, 한국어+영어)
 - QR: 여러 개면 모두 읽어 사진 위와 결과에 같은 번호를 붙임. 느린 PC에서 빠뜨리지 않게 시간으로 끊지 않음 (24백만 화소 잔무늬 사진에서 약 3초)
 - 줄 쌓기: 색 말풍선을 흰 바탕 검은 글자로 바꾸고 한 줄씩 쌓음 (섞인 색에서 한쪽 글을 빠뜨리지 않게)
-- `lib/ocr-text.ts`: 폭에서 꺾인 주소·낱말·번호를 이음. 번호가 꺾인 채면 가려지지 않으므로 고칠 때 주의
+- `lib/media/ocr-text.ts`: 폭에서 꺾인 주소·낱말·번호를 이음. 번호가 꺾인 채면 가려지지 않으므로 고칠 때 주의
 - 누운 사진은 네 방향으로 읽어 바로 세움. 글자가 없는 사진은 엔진을 부르지 않음
 - 시간 제한: 처음 읽기 60초(글줄이 안 보이면 30초), 더 읽기 15초
 - 잔무늬로 보이면 가장 빽빽한 400px 조각만 먼저 읽고, 글이 아니면 거기서 끝냄 (빽빽한 문서도 잔무늬로 보이므로 읽어 봐야 갈림)
@@ -194,7 +217,7 @@ cd extension; $env:VITE_E2E="1"; npm run build; npm run e2e   # API를 localhost
 
 ## 녹음 검사 (실험)
 
-- `lib/speech.ts`(화면) → `speech-worker.ts`(transformers.js, CPU) → `speech-text.ts`(나누기, 불러 준 번호를 숫자로)
+- `lib/media/speech.ts`(화면) → `speech-worker.ts`(transformers.js, CPU) → `speech-text.ts`(나누기, 불러 준 번호를 숫자로)
 - 앞 5분만. 조용한 곳에서 28초씩 자르고, 도중에 그만둔 조각은 나눠 다시 들음
 - 모델: `onnx-community/whisper-base` 8비트(약 77MB, Apache-2.0). 누를 때 한 번 받고 판을 고정
 - 실행 엔진(약 14MB)은 확장에 들어 있음. 여러 CPU를 쓰려고 확장 화면을 격리함 (`cross_origin_*`)
@@ -211,7 +234,7 @@ cd extension; $env:VITE_E2E="1"; npm run build; npm run e2e   # API를 localhost
 
 ## LLM 고르기
 
-- 기본은 **사용자 키**: 확장 설정 화면에서 연결, 호출은 `extension/lib/llm.ts`
+- 기본은 **사용자 키**: 확장 설정 화면에서 연결, 호출은 `extension/lib/text/llm.ts`
 - 서버 키는 선택. 순서는 `LLM_…` → `LLM2_…` → Groq → Gemini. OpenAI 호환 API면 어디든 가능
 
 ```

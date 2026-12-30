@@ -3,7 +3,7 @@
  * - 디스크에 쓰지 않는 저장소(session)에만 두고, 10분 동안 쓰지 않으면 지움
  */
 import { browser } from 'wxt/browser';
-import type { LinkOutcome } from './link';
+import type { LinkOutcome } from './site/link';
 import type { TextCheckOutcome } from './messages';
 
 export const KEEP_MINUTES = 10;

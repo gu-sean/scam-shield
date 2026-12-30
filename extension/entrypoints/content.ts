@@ -1,15 +1,15 @@
 import { browser } from 'wxt/browser';
 import type { Risk } from '@/lib/api';
-import type { Brand } from '@/lib/brands';
-import { analyzeUrl, extractHost, hostPrefix, isOfficial, type LocalSignal } from '@/lib/domain';
-import { notChecked, reportStatus } from '@/lib/copy';
-import { listingSite, readListing } from '@/lib/listing';
-import type { LinkOutcome } from '@/lib/link';
+import type { Brand } from '@/lib/site/brands';
+import { analyzeUrl, extractHost, hostPrefix, isOfficial, type LocalSignal } from '@/lib/site/domain';
+import { notChecked, reportStatus } from '@/lib/text/copy';
+import { listingSite, readListing } from '@/lib/site/listing';
+import type { LinkOutcome } from '@/lib/site/link';
 import type { CheckLinkReply, CheckTextReply, CheckUrlReply, Message, Recheck, ReportReply, TextCheckOutcome } from '@/lib/messages';
-import { judgePage, readPage } from '@/lib/page';
+import { judgePage, readPage } from '@/lib/site/page';
 import { getCachedBrands, getCachedPrefixes, getSettings, saveSettings } from '@/lib/settings';
-import { helpFor, type Situation } from '@/lib/help';
-import { type ReportOutcome, setLargeText, showBusy, showError, showLinkResult, showStale, showTextResult, showTradeButton, showUrlWarning, type TradeButton, type UrlWarning } from '@/lib/ui';
+import { helpFor, type Situation } from '@/lib/text/help';
+import { type ReportOutcome, setLargeText, showBusy, showError, showLinkResult, showStale, showTextResult, showTradeButton, showUrlWarning, type TradeButton, type UrlWarning } from '@/lib/view/ui';
 
 /** 이 페이지의 자동 검사 결과. null이면 아직 검사하지 않음: 팝업이 '문제 없음'으로 보여 주지 않게 함 */
 let siteRisk: Risk | null = null;
@@ -41,7 +41,7 @@ export default defineContentScript({
   async main() {
     // 우클릭 검사 결과는 자동 검사 설정과 상관없이 받음. 큰 글씨 설정은 창을 띄울 때마다 새로 읽음
     browser.runtime.onMessage.addListener((message: Message, _sender, sendResponse) => {
-      // ping: 이 페이지의 위험도 (lib/site.ts). 나머지: 창을 띄울 수 있다는 답 (background.ts)
+      // ping: 이 페이지의 위험도 (lib/site/site.ts). 나머지: 창을 띄울 수 있다는 답 (background.ts)
       sendResponse(message.type === 'ping' ? siteRisk : true);
       if (message.type === 'ping') return;
       void getSettings().then(({ largeText }) => {

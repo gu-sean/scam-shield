@@ -2,12 +2,12 @@
 
 import pytest
 
-from app.blocklist import PostgresBlocklistStore
-from app.db import open_pool
 from app.detection.masking import hash_identifier
 from app.jobs import admin
 from app.jobs.evaluate import load
-from app.reports import FeedbackItem, PostgresReportStore
+from app.stores.blocklist import PostgresBlocklistStore
+from app.stores.db import open_pool
+from app.stores.reports import FeedbackItem, PostgresReportStore
 
 NUMBER = "010-0000-1111"
 URL = "https://admin-test.pytest.invalid/login"

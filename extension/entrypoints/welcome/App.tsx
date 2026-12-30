@@ -2,9 +2,9 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { HelpLink, Icon, Switch } from '@/components/ui';
-import { ICONS } from '@/lib/icons';
+import { ICONS } from '@/lib/view/icons';
 import { getSettings, saveSettings, type Settings } from '@/lib/settings';
-import { setLargeText, showSampleWarning } from '@/lib/ui';
+import { setLargeText, showSampleWarning } from '@/lib/view/ui';
 
 const USES = [
   {

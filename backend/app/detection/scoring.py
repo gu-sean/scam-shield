@@ -9,7 +9,7 @@ WEIGHTS: dict[str, int] = {
     "BLOCKLIST": 70,  # URLhaus·사용자 신고 블랙리스트 일치
     "SAFE_BROWSING": 70,  # Google Safe Browsing 일치
     "REPORTED_IDENTIFIER": 40,  # 신고된 계좌·전화번호 일치
-    # 최근 7일 안에 여러 곳에서 '주의' 이상이 나온 글 속 번호. 혼자서는 '주의'가 안 됨 (app/sightings.py)
+    # 최근 7일 안에 여러 곳에서 '주의' 이상이 나온 글 속 번호. 혼자서는 '주의'가 안 됨 (app/stores/sightings.py)
     "IDENTIFIER_SEEN_RISKY": 20,
     # 유사 도메인은 다른 신호 없이도 '주의'(40)는 되어야 함
     "TYPOSQUAT": 40,  # 보호 브랜드와 유사한 도메인
@@ -33,7 +33,7 @@ WEIGHTS: dict[str, int] = {
     "ASKS_ALL_SECRETS": 40,
     "FORM_POSTS_ELSEWHERE": 20,
     "BRAND_IN_PATH": 20,
-    # 파일 검사 (app/files.py). 메시지로 받은 앱 설치 파일은 그것만으로 '주의', 위험한 권한이 둘쯤 더 있으면 '높음'
+    # 파일 검사 (app/checks/files.py). 받은 앱 설치 파일은 그것만으로 '주의', 위험한 권한이 둘쯤 더 있으면 '높음'
     "MALWARE_HASH": 70,
     "DISGUISED_NAME": 40,
     "HIDDEN_NAME": 40,
@@ -66,7 +66,7 @@ WEIGHTS: dict[str, int] = {
     "HIGH_RISK_PHRASE": 30,
     # 택배·과태료·보상·부고 문구 + 공식 도메인이 아닌 링크 = 스미싱 미끼 문자
     "LURE_LINK": 30,
-    # 사칭 주장 + 요구가 한 메시지에 함께 나옴 (text_rules.SCRIPT_PAIRS)
+    # 사칭 주장 + 요구가 한 메시지에 함께 나옴 (combos.SCRIPT_PAIRS)
     "SCRIPT_COMBO": 30,
     # 사기를 경고하는 문장(뉴스·주변 이야기)이고 링크가 없음. 이때는 HIGH_RISK_PHRASE·SCRIPT_COMBO도 주지 않음
     "WARNING_CONTEXT": -10,
@@ -74,7 +74,7 @@ WEIGHTS: dict[str, int] = {
     "LLM_SAFE": -20,
     # 0점인 돈 요청·낯선 링크 메시지를 LLM이 사기로 본 경우. 규칙 근거가 없으니 '주의'까지만 올림
     "LLM_RISKY_MONEY": 40,
-    # LLM 판정이 없을 때 자체 분류 모델(app/classifier.py)이 사기로 본 경우. LLM과 같은 폭으로 올리되
+    # LLM 판정이 없을 때 자체 분류 모델(app/ai/classifier.py)이 사기로 본 경우. LLM과 같은 폭으로 올리되
     # 문턱을 높게 둬서 드물게만 걸림. '정상' 판정으로 깎는 쪽은 없음
     "MODEL_RISKY": 30,
     "MODEL_RISKY_MONEY": 40,

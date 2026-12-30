@@ -33,8 +33,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from external import split_of  # noqa: E402
 
+from app.detection.context import rule_view  # noqa: E402
 from app.detection.masking import mask_text  # noqa: E402
-from app.detection.text_rules import rule_view  # noqa: E402
 
 OUT = ROOT / "app" / "models" / "scam_clf"
 EXTRA = ROOT / "ml" / "train_extra.tsv"
@@ -63,7 +63,7 @@ CFG = {
 
 
 def model_text(text: str) -> str:
-    """서버(app/classifier.py model_text)와 같은 꼴: 번호를 가리고 규칙과 같은 정리를 함"""
+    """서버(app/ai/classifier.py model_text)와 같은 꼴: 번호를 가리고 규칙과 같은 정리를 함"""
     masked = mask_text(text)
     return rule_view(masked) if CFG["normalize"] else masked
 
@@ -121,7 +121,7 @@ def load() -> tuple[list[str], np.ndarray, list[str]]:
             texts.append(model_text(t))
             labels.append(0)
             groups.append(f"chatbot{i % 6}")
-    # 대화 조각: 서버가 대화의 짧은 줄을 이어 보는 것(app/classifier.py _join_pieces)과 같은 꼴.
+    # 대화 조각: 서버가 대화의 짧은 줄을 이어 보는 것(app/ai/classifier.py _join_pieces)과 같은 꼴.
     # 그룹은 끝 문장의 그룹을 따름
     rnd = random.Random(SEED)
     rows = [r for r in zip(texts, labels, groups, strict=True) if len(r[0]) <= 45 and "\n" not in r[0]]

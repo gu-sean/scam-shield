@@ -1,12 +1,12 @@
 /** 확장 로컬 저장소: 설치 ID, 자동 검사 설정, 허용 목록, 브랜드 목록 캐시 */
 import { browser } from 'wxt/browser';
-import { DEFAULT_BRANDS, type Brand } from './brands';
+import { DEFAULT_BRANDS, type Brand } from './site/brands';
 
 const ONE_DAY = 24 * 60 * 60 * 1000;
 
 export interface Settings {
   autoCheck: boolean;
-  /** 로그인 화면 내용 검사 (lib/page.ts). 페이지 안을 읽으므로 사용자가 직접 켤 때만 함 */
+  /** 로그인 화면 내용 검사 (lib/site/page.ts). 페이지 안을 읽으므로 사용자가 직접 켤 때만 함 */
   pageCheck: boolean;
   allowlist: string[];
   /** 경고창과 팝업을 큰 글씨로 보여 줌 (부모님 세대 사용자) */

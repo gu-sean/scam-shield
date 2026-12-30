@@ -39,4 +39,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
 # 탐지 규칙 표는 한 줄에 한 규칙이 읽기 쉬움
+"app/detection/rules/*.py" = ["E501"]
+"app/detection/combos.py" = ["E501"]
+"app/detection/context.py" = ["E501"]
 "app/detection/text_rules.py" = ["E501"]

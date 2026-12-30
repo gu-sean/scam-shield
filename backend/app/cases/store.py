@@ -10,8 +10,8 @@ from typing import Protocol
 
 from psycopg_pool import ConnectionPool
 
+from app.ai.embedding import cosine
 from app.cases.chunking import Chunk
-from app.embedding import cosine
 from app.schemas import ScamType
 
 

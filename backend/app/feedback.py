@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from app import services
 from app.detection.masking import mask_text
-from app.reports import EXCERPT_CHARS, FeedbackItem, FeedbackKind, FeedbackTarget
+from app.stores.reports import EXCERPT_CHARS, FeedbackItem, FeedbackKind, FeedbackTarget
 
 
 def url_excerpt(url: str) -> str:

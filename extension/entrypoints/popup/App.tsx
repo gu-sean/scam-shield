@@ -1,19 +1,19 @@
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { browser } from 'wxt/browser';
-import { splitHost } from '@/lib/domain';
+import { splitHost } from '@/lib/site/domain';
 import { ErrorNote, HelpLink, Icon, LinkCard, ReportButton, showOpened, Switch, TextReports, VerdictCard } from '@/components/ui';
-import { actionsHeading, AUTO_NOTE, glue, isUnchecked, LLM_NOTE, notChecked, pointsHeading, REPORT_SITE_LABEL, REPORTED_IDENTIFIER_NOTE, RISK_SHORT, showsScore, timeAgo, type Tone, UNCHECKED_SHORT } from '@/lib/copy';
+import { actionsHeading, AUTO_NOTE, glue, isUnchecked, LLM_NOTE, notChecked, pointsHeading, REPORT_SITE_LABEL, REPORTED_IDENTIFIER_NOTE, RISK_SHORT, showsScore, timeAgo, type Tone, UNCHECKED_SHORT } from '@/lib/text/copy';
 import { clearHistory, getHistory, type HistoryEntry, removeHistory, restoreHistory, shortName, titleOf } from '@/lib/history';
-import { ICONS, TONE_ICON } from '@/lib/icons';
+import { ICONS, TONE_ICON } from '@/lib/view/icons';
 import { forgetCheck, getKeptCheck, keepCheck } from '@/lib/kept';
-import { type LinkOutcome, onlyLink } from '@/lib/link';
-import { getLlmConfig, type LlmProvider, PROVIDERS } from '@/lib/llm';
-import { helpFor } from '@/lib/help';
-import { MAX_CHECK, TOO_LONG_NOTE } from '@/lib/mask';
+import { type LinkOutcome, onlyLink } from '@/lib/site/link';
+import { getLlmConfig, type LlmProvider, PROVIDERS } from '@/lib/text/llm';
+import { helpFor } from '@/lib/text/help';
+import { MAX_CHECK, TOO_LONG_NOTE } from '@/lib/text/mask';
 import type { CheckLinkReply, CheckTextReply, Message, TextCheckOutcome } from '@/lib/messages';
-import { handOffPhotos, pastedPhotos } from '@/lib/photos';
-import { afterReload, type CurrentSite, currentSite, type SiteState } from '@/lib/site';
+import { handOffPhotos, pastedPhotos } from '@/lib/media/photos';
+import { afterReload, type CurrentSite, currentSite, type SiteState } from '@/lib/site/site';
 import { getSettings, saveSettings, type Settings } from '@/lib/settings';
 
 type View = 'check' | 'history' | 'settings';
@@ -303,6 +303,7 @@ function Check({
   });
 
   // 팝업을 닫기 전에 쓰던 글이나 결과, 우클릭에서 넘어온 글을 이어서 보여 줌
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 처음 열릴 때 한 번만 함
   useEffect(() => {
     void getKeptCheck()
       .catch(() => null)

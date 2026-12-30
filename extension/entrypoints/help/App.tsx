@@ -1,6 +1,6 @@
 /** 이미 피해를 봤을 때 바로 할 일. 놀란 사람이 읽으므로 상황 하나를 고르면 할 일만 순서대로 보여 줌 */
 import { useEffect, useRef, useState } from 'react';
-import { HELP, isSituation, SITUATIONS, type Situation } from '@/lib/help';
+import { HELP, isSituation, SITUATIONS, type Situation } from '@/lib/text/help';
 import { getSettings } from '@/lib/settings';
 
 const fromHash = (): Situation => {

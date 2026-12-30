@@ -6,7 +6,7 @@
 
 - 바탕: `beomi/KcELECTRA-base` (MIT), 정상·사기 2갈래, int8 ONNX 약 110MB
 - 만든 방법: 따로 학습한 두 모델의 가중치를 60%·40%로 평균 (`ml/average_models.py`)
-- 코드: `backend/app/classifier.py`, 파일: `backend/app/models/scam_clf/` (`model.onnx`는 저장소에 없음)
+- 코드: `backend/app/ai/classifier.py`, 파일: `backend/app/models/scam_clf/` (`model.onnx`는 저장소에 없음. 없으면 규칙만으로 판정)
 - 역할: LLM 판정이 없을 때 점수를 올리기만 함 (+30). 0점 글은 '주의'까지, 확실한 문구로 이미 '주의'인 글은 '높음'
 - 끄기: `.env`에 `SCAM_CLASSIFIER=false`. 0점 글만 빼려면 `SCAM_CLASSIFIER_WIDE=false`
 
@@ -86,10 +86,25 @@
    uv run python ml/gate.py --candidate ml/data/cand_next
    ```
 
-4. 통과하면 지금 모델을 `ml/data/`에 복사해 두고, 새 파일을 `app/models/scam_clf/`에 넣음
+4. 통과하면 지금 모델을 `ml/data/`에 복사해 두고, 새 파일을 `app/models/scam_clf/`에 넣음. `ml/fetch_model.py`의 `SHA256`도 바꿈
 5. 배포: `deploy/upload.ps1`이 VM 안에서 확률이 같은지 먼저 확인 ([배포 안내](deploy.md))
 
 - 되돌리기: 복사해 둔 폴더를 다시 넣고 배포
+
+## 모델 파일 받기·올리기 (Hugging Face)
+
+`model.onnx`(약 110MB)는 GitHub 파일 한도(100MB)를 넘어 Hugging Face에 둠. `backend` 폴더에서 실행.
+
+- 받기: `uv run python ml/fetch_model.py` (다른 파일이면 쓰지 않음)
+- 올리기 (모델을 바꿨을 때)
+
+   ```powershell
+   uv run hf auth login    # 처음 한 번, 본인 계정으로
+   uv run hf upload gusean/scam-shield-kcelectra app/models/scam_clf . --exclude README.md
+   uv run hf upload gusean/scam-shield-kcelectra ml/model_card.md README.md
+   ```
+
+- 모델 소개 글: `ml/model_card.md`
 
 ## 주의할 점
 

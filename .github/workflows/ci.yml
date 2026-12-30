@@ -64,6 +64,7 @@ jobs:
           cache-dependency-path: extension/package-lock.json
       # 딸려 오는 onnxruntime-node의 설치 스크립트가 쓰지 않는 GPU 파일(수백 MB)을 받지 않게 함
       - run: npm ci --ignore-scripts && npx wxt prepare
+      - run: npm run lint
       - run: npm run compile
       - run: npm test
       - run: npm run build

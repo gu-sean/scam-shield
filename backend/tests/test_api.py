@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import services
-from app.blocklist import Entry
 from app.main import app
+from app.stores.blocklist import Entry
 
 
 def test_health(client):
@@ -208,14 +208,9 @@ def test_long_repetitive_text_is_fast(client, unit):
     # 규칙 정규식이 긴 반복 입력에서 느려지지 않는지. API 한도(2,000자)보다 훨씬 긴 입력으로 규칙만 측정
     import time
 
+    from app.detection.combos import money_request, script_combo, sensitive_request
     from app.detection.masking import hidden_address, mask_text
-    from app.detection.text_rules import (
-        analyze_text,
-        extract_urls,
-        money_request,
-        script_combo,
-        sensitive_request,
-    )
+    from app.detection.text_rules import analyze_text, extract_urls
 
     start = time.perf_counter()
     hidden_address((unit * 40_000)[:40_000])
@@ -635,7 +630,7 @@ def test_being_told_to_install_an_app_is_not_called_clear(client, text, unchecke
 
 def test_summary_and_advice_fit_the_scam():
     """'사칭' 유형이라도 가족 이야기가 아니면 가족 사칭 안내를 주지 않음"""
-    from app.pipeline import situation
+    from app.checks.advice import situation
 
     none = frozenset()
     for text, word in [
@@ -715,8 +710,8 @@ def test_check_continues_when_the_database_stops(client):
     from psycopg_pool import PoolTimeout
 
     from app import services
-    from app.blocklist import PostgresBlocklistStore
-    from app.reports import PostgresReportStore
+    from app.stores.blocklist import PostgresBlocklistStore
+    from app.stores.reports import PostgresReportStore
 
     class DeadPool:
         @contextmanager
@@ -775,7 +770,7 @@ def test_no_link_advice_without_link(client, text, action):
 
 def test_every_advice_line_says_what_to_do():
     """확장은 안내에서 '~하세요' 문장을 굵게 먼저 보여 줌. 설명만 있는 안내는 할 일이 보이지 않음"""
-    from app import pipeline as p
+    from app.checks import advice as p
 
     lines = [a for actions in [*p.ACTIONS.values(), *p.TOPIC_ACTIONS.values()] for a in actions]
     lines += [a for _, actions in p.NO_LINK.values() for a in actions]

@@ -136,7 +136,7 @@ def test_extension_default_brands_match_server():
 
     from app.detection.brands import BRANDS
 
-    ts = (Path(__file__).parents[2] / "extension" / "lib" / "brands.ts").read_text(encoding="utf-8")
+    ts = (Path(__file__).parents[2] / "extension" / "lib" / "site" / "brands.ts").read_text(encoding="utf-8")
 
     def as_list(src: str) -> list[str]:  # 여러 줄로 쓴 배열의 끝 쉼표를 지우고 JSON으로 읽음
         return json.loads(re.sub(r",\s*\]", "]", src.replace("'", '"')))
@@ -226,7 +226,7 @@ def test_extension_gov_words_match_server():
 
     from app.detection.domain import _GOV_WORDS, _KOREA_WORDS
 
-    ts = (Path(__file__).parents[2] / "extension" / "lib" / "domain.ts").read_text(encoding="utf-8")
+    ts = (Path(__file__).parents[2] / "extension" / "lib" / "site" / "domain.ts").read_text(encoding="utf-8")
 
     def ts_set(name: str) -> set[str]:
         body = re.search(rf"const {name} = new Set\(\[(.*?)\]\)", ts, re.S)
@@ -292,7 +292,8 @@ def test_url_blind_set_fakes_caution_and_real_low():
     """eval/urls/urls.tsv: 지어낸 사칭 주소는 모두 '주의' 이상, 진짜 주소는 모두 '낮음' (규칙만, 외부 조회 없이)"""
     from pathlib import Path
 
-    from app import pipeline, services
+    from app import services
+    from app.checks import url as url_check
     from app.schemas import CheckUrlRequest
 
     services.domain_age = None
@@ -304,7 +305,7 @@ def test_url_blind_set_fakes_caution_and_real_low():
             continue
         label, url = line.split("\t")
         services.cache.clear()
-        risky = pipeline.check_url(CheckUrlRequest(url=url)).risk != "low"
+        risky = url_check.check_url(CheckUrlRequest(url=url)).risk != "low"
         if risky != (label == "bad"):
             wrong.append((label, url))
     assert wrong == []

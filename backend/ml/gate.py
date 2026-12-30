@@ -28,12 +28,14 @@ sys.path.insert(0, str(ROOT / "ml"))
 from eval_conversation import conversations  # noqa: E402
 from eval_fresh import load_fresh  # noqa: E402
 
-from app import pipeline, services  # noqa: E402
-from app.blocklist import MemoryBlocklistStore  # noqa: E402
-from app.classifier import CLASSIFIER_THRESHOLD, CLASSIFIER_WIDE_THRESHOLD, MODEL_DIR, ScamClassifier  # noqa: E402
-from app.llm import NoJudge  # noqa: E402
-from app.reports import MemoryReportStore  # noqa: E402
+from app import services  # noqa: E402
+from app.ai.classifier import CLASSIFIER_THRESHOLD, CLASSIFIER_WIDE_THRESHOLD, MODEL_DIR, ScamClassifier  # noqa: E402
+from app.ai.llm import NoJudge  # noqa: E402
+from app.checks import advice as advice_check  # noqa: E402
+from app.checks import text as text_check  # noqa: E402
 from app.schemas import CheckTextRequest  # noqa: E402
+from app.stores.blocklist import MemoryBlocklistStore  # noqa: E402
+from app.stores.reports import MemoryReportStore  # noqa: E402
 
 MAX_RECALL_DROP = 0.02
 MAX_FPR_RISE = 0.005
@@ -104,14 +106,14 @@ def judge(rows: list[Row], clf: ScamClassifier, count_spam: bool) -> list[float]
     services.llm_judge = NoJudge()
     services.classifier = clf
     services.classifier_wide = True
-    pipeline.CLASSIFIER_THRESHOLD = CLASSIFIER_THRESHOLD
-    pipeline.CLASSIFIER_WIDE_THRESHOLD = CLASSIFIER_WIDE_THRESHOLD
+    text_check.CLASSIFIER_THRESHOLD = CLASSIFIER_THRESHOLD
+    text_check.CLASSIFIER_WIDE_THRESHOLD = CLASSIFIER_WIDE_THRESHOLD
     hit = {0: 0, 1: 0}
     total = {0: 0, 1: 0}
     spam_on_normal = 0
     for y, text in rows:
-        res = pipeline.check_text(CheckTextRequest(text=text[:2000]))
-        spam = pipeline.SPAM_SIGNAL in res.signals
+        res = text_check.check_text(CheckTextRequest(text=text[:2000]))
+        spam = advice_check.SPAM_SIGNAL in res.signals
         total[y] += 1
         hit[y] += res.risk != "low" or (y == 1 and count_spam and spam)
         spam_on_normal += y == 0 and spam

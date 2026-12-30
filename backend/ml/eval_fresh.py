@@ -16,8 +16,8 @@ sys.path.insert(0, str(ROOT / "ml"))
 
 from eval_pipeline import load_rows, run  # noqa: E402
 
-from app import pipeline  # noqa: E402
-from app.classifier import CLASSIFIER_THRESHOLD, CLASSIFIER_WIDE_THRESHOLD, ScamClassifier  # noqa: E402
+from app.ai.classifier import CLASSIFIER_THRESHOLD, CLASSIFIER_WIDE_THRESHOLD, ScamClassifier  # noqa: E402
+from app.checks import text as text_check  # noqa: E402
 from app.detection.masking import mask_text  # noqa: E402
 from app.schemas import CheckTextRequest  # noqa: E402
 
@@ -97,10 +97,10 @@ def _risk(text: str, clf, th: float, wide: float) -> str:
 
     services.cache.clear()
     services.classifier = clf
-    pipeline.CLASSIFIER_THRESHOLD = th
-    pipeline.CLASSIFIER_WIDE_THRESHOLD = wide
+    text_check.CLASSIFIER_THRESHOLD = th
+    text_check.CLASSIFIER_WIDE_THRESHOLD = wide
     services.classifier_wide = wide <= 1
-    return pipeline.check_text(CheckTextRequest(text=text)).risk
+    return text_check.check_text(CheckTextRequest(text=text)).risk
 
 
 if __name__ == "__main__":

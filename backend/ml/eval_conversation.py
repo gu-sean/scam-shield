@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "ml"))
 from eval_fresh import load_fresh  # noqa: E402
 from eval_pipeline import run  # noqa: E402
 
-from app.classifier import CLASSIFIER_THRESHOLD, CLASSIFIER_WIDE_THRESHOLD, ScamClassifier  # noqa: E402
+from app.ai.classifier import CLASSIFIER_THRESHOLD, CLASSIFIER_WIDE_THRESHOLD, ScamClassifier  # noqa: E402
 from app.detection.masking import mask_text  # noqa: E402
 
 # 대답·맞장구 (대화처럼 보이게 사이에 끼움)

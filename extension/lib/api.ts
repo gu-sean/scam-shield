@@ -1,7 +1,7 @@
 /** 분석 API 클라이언트. 백그라운드 서비스 워커에서만 호출함 (host_permissions로 CORS 우회) */
-import type { Brand } from './brands';
-import type { FileFacts } from './file';
-import type { ClientVerdict, LlmRequest } from './llm';
+import type { Brand } from './site/brands';
+import type { FileFacts } from './media/file';
+import type { ClientVerdict, LlmRequest } from './text/llm';
 
 export const API_BASE: string = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000';
 

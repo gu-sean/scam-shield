@@ -50,7 +50,7 @@ def test_masking_hides_identifiers():
 
 
 def test_masking_accepts_dot_separators():
-    """확장(extension/lib/mask.ts)과 같은 규칙: 점으로 구분한 번호도 가림"""
+    """확장(extension/lib/text/mask.ts)과 같은 규칙: 점으로 구분한 번호도 가림"""
     from app.detection.masking import mask_text
 
     assert mask_text("010.9876.5432로 연락") == "010-****-5432로 연락"
