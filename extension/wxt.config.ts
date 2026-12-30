@@ -1,4 +1,5 @@
-import { resolve } from 'node:path';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { defineConfig } from 'wxt';
 
 // 사진 속 글자 읽기(lib/media/image.ts)에 쓰는 엔진과 학습 파일. 확장은 밖에서 코드를 받아 올 수 없어 함께 넣음 (약 8.5MB)
@@ -16,6 +17,20 @@ const SPEECH_FILES = [
   'onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
 ];
 
+// 라이브러리에 기본값으로 든 외부 코드 주소. 엔진은 확장 안의 파일을 쓰므로 쓰이지 않지만,
+// 웹스토어 심사에서 외부 코드를 불러오는 것으로 볼 수 있어 확장 안 경로로 바꿈
+const CDN = /https:\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|esm\.sh)\//g;
+
+async function removeCdn(dir: string) {
+  for (const f of await readdir(dir, { recursive: true })) {
+    if (!/\.m?js$/.test(f)) continue;
+    const path = join(dir, f);
+    const code = await readFile(path, 'utf8');
+    const local = code.replace(CDN, '/');
+    if (local !== code) await writeFile(path, local);
+  }
+}
+
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   hooks: {
@@ -25,6 +40,9 @@ export default defineConfig({
           files.push({ absoluteSrc: resolve('node_modules', f), relativeDest: `${dir}/${f.split('/').pop()}` });
         }
       }
+    },
+    'build:done': async (wxt) => {
+      if (wxt.config.command === 'build') await removeCdn(wxt.config.outDir);
     },
   },
   vite: () => ({
