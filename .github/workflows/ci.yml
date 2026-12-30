@@ -96,6 +96,7 @@ jobs:
         working-directory: extension
         env:
           VITE_E2E: "1" # 시험용 장터 주소(listing.localhost)를 알아보는 빌드. 배포 빌드에는 없음
+          VITE_API_BASE: http://localhost:8000 # 없으면 .env.production의 운영 주소로 빌드됨
         run: |
           npm ci --ignore-scripts && npx wxt prepare
           npm run build
