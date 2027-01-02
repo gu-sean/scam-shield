@@ -3,6 +3,7 @@
     uv run python ml/gate.py --candidate ml/data/cand_xxx [--quick]
 
 - 묶음: 새 문장 1·2·3·4·5 (ml/fresh_test*.tsv), 우회 문장 (새 문장 1을 기호·띄어쓰기로 비튼 것),
+  변형 다섯 가지 (새 문장 1~5를 전각·띄어쓰기·점으로 바꾼 것, ml/variants.py),
   합성 대화 (ml/eval_conversation.py),
   신고 평가분 (eval/reported.tsv의 학습 안 한 반쪽, 있으면), 공개 데이터 test 사기·스팸 (ml/data/korean_message,
   --quick이면 건너뜀. 모델 하나에 약 15분)
@@ -27,6 +28,7 @@ sys.path.insert(0, str(ROOT / "ml"))
 
 from eval_conversation import conversations  # noqa: E402
 from eval_fresh import load_fresh  # noqa: E402
+from variants import VARIANTS  # noqa: E402
 
 from app import services  # noqa: E402
 from app.ai.classifier import CLASSIFIER_THRESHOLD, CLASSIFIER_WIDE_THRESHOLD, MODEL_DIR, ScamClassifier  # noqa: E402
@@ -70,6 +72,9 @@ def suites(quick: bool) -> dict[str, tuple[list[Row], bool]]:
         "우회 문장": ([(y, perturb(t, rnd)) for y, t in fresh1], False),
         "합성 대화": ([(y, t) for y, _, t in conversations()], False),
     }
+    fresh = [row for n in range(1, 6) for row in out[f"새 문장 {n}"][0]]
+    for name, change in VARIANTS.items():
+        out[f"변형: {name}"] = ([(y, change(t)) for y, t in fresh], False)
     if REPORTED.exists():
         from external import split_of
 

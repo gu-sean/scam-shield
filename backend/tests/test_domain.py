@@ -597,3 +597,10 @@ def test_overseas_services_are_official_only_on_their_own_pages(url, official):
     from app.detection.domain import is_official_link
 
     assert is_official_link(url) is official
+
+
+# 공식 주소를 비튼 꼴. 브랜드를 새로 넣거나 규칙을 고칠 때 잡던 꼴을 놓치지 않는지 봄
+@pytest.mark.parametrize("name", ["naver", "kakao", "hometax", "coupang", "kbstar", "netflix", "instagram"])
+@pytest.mark.parametrize("shape", ["{}-go.kr", "{}-co-kr.com", "{}.top", "my-{}.com", "{}.com.secure-check.com"])
+def test_reshaped_official_names_are_flagged(name, shape):
+    assert codes(f"https://{shape.format(name)}/login")

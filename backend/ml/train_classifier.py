@@ -17,7 +17,9 @@
 """
 
 import argparse
+import gc
 import glob
+import hashlib
 import json
 import random
 import sys
@@ -32,6 +34,7 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from external import split_of  # noqa: E402
+from variants import loose_space  # noqa: E402
 
 from app.detection.context import rule_view  # noqa: E402
 from app.detection.masking import mask_text  # noqa: E402
@@ -56,6 +59,8 @@ CFG = {
     "conversations": 600,
     # 규칙과 같은 글 정리(rule_view)를 학습·판정 양쪽에 쓸지 (config.json의 normalize로 서버에 전달)
     "normalize": False,
+    # 띄어쓰기가 어긋난 사본을 몇 개 넣을지. 사기·정상을 원래 비율대로 넣어 띄어쓰기 자체를 사기로 보지 않게 함
+    "spacing": 0,
     # 스팸(도박·성인·불법 대출 광고)을 3번째 갈래로 배울지.
     # 기본 끔: 정상 홍보 문자와 모임 회비·나눔 이야기까지 정상이 아니라고 봐서 관문에서 떨어짐 (docs/model.md)
     "spam": False,
@@ -75,6 +80,7 @@ def label_of(name: str) -> int:
 def load() -> tuple[list[str], np.ndarray, list[str]]:
     seen: set[str] = set()
     texts, labels, groups = [], [], []
+    raws: list[str] = []  # 글 정리를 하기 전 원문 (띄어쓰기 사본을 만들 때 씀)
     for f in sorted(glob.glob(str(ROOT / "eval" / "**" / "*.tsv"), recursive=True)):
         if "urls" in Path(f).parts:
             continue
@@ -89,6 +95,7 @@ def load() -> tuple[list[str], np.ndarray, list[str]]:
             if Path(f).name == "reported.tsv" and split_of(parts[-1]) == "test":
                 continue
             seen.add(parts[-1])
+            raws.append(parts[-1])
             texts.append(model_text(parts[-1]))
             labels.append(label_of(parts[0]))
             groups.append(Path(f).stem)
@@ -105,6 +112,7 @@ def load() -> tuple[list[str], np.ndarray, list[str]]:
             if text in seen:
                 continue
             seen.add(text)
+            raws.append(text)
             texts.append(model_text(text))
             labels.append(label_of(label))
             groups.append(f"extra{section}")
@@ -118,6 +126,7 @@ def load() -> tuple[list[str], np.ndarray, list[str]]:
         random.Random(SEED).shuffle(pool)
         for i, t in enumerate(pool[: CFG["chatbot"]]):
             seen.add(t)
+            raws.append(t)
             texts.append(model_text(t))
             labels.append(0)
             groups.append(f"chatbot{i % 6}")
@@ -138,10 +147,26 @@ def load() -> tuple[list[str], np.ndarray, list[str]]:
         texts.append(" ".join(p[0] for p in parts))
         labels.append(parts[-1][1])
         groups.append(parts[-1][2])
+    # 띄어쓰기 사본: 조금 어긋난 것부터 많이 어긋난 것까지 섞음. 그룹은 원문을 따라 검증 쪽으로 새지 않음
+    # 관문의 변형(씨앗 0)과 겹치지 않게 다른 씨앗을 씀
+    picked = random.Random(SEED).sample(range(len(raws)), min(CFG["spacing"], len(raws)))
+    for n, i in enumerate(picked):
+        # 서버는 모델에 넣기 전에 rule_view로 한 글자씩 띄운 말을 붙이므로, 사본도 그 뒤의 꼴로 배움
+        texts.append(rule_view(mask_text(loose_space(raws[i], (0.1, 0.2, 0.3)[n % 3], seed=SEED))))
+        labels.append(labels[i])
+        groups.append(groups[i])
     return texts, np.array(labels), groups
 
 
-def train(texts: list[str], labels: np.ndarray, epochs: int = 3, seed: int = SEED):
+def save_state(path: Path, **state) -> None:
+    """중간 저장. 쓰다가 꺼져도 앞의 저장이 남게 다른 이름으로 쓴 뒤 바꿈"""
+    tmp = path.with_suffix(".tmp")
+    torch.save(state, tmp)
+    tmp.replace(path)
+
+
+def train(texts: list[str], labels: np.ndarray, epochs: int = 3, seed: int = SEED, ckpt: Path | None = None):
+    """ckpt를 주면 50묶음마다 그 파일에 저장하고, 같은 데이터·설정의 저장이 있으면 거기서 이어서 함"""
     torch.manual_seed(seed)
     random.seed(seed)
     tok = AutoTokenizer.from_pretrained(CFG["base"])
@@ -161,17 +186,43 @@ def train(texts: list[str], labels: np.ndarray, epochs: int = 3, seed: int = SEE
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min(1.0, (s + 1) / (0.1 * steps)) * max(0.0, 1 - s / steps)
     )
+    key = hashlib.sha256(
+        json.dumps([texts, np.asarray(labels).tolist(), epochs, seed, CFG], ensure_ascii=False).encode()
+    ).hexdigest()
+    at = None
+    if ckpt and ckpt.exists():
+        # 직접 만든 파일만 읽음. mmap: 통째로 올리지 않아 메모리를 덜 씀
+        at = torch.load(ckpt, weights_only=False, mmap=True)
+        if at["key"] != key:
+            raise SystemExit(f"데이터나 설정이 다른 중간 저장입니다. 지우고 다시 실행하세요: {ckpt}")
+        model.load_state_dict(at["model"])
+        opt.load_state_dict(at["opt"])
+        # 그대로 두면 저장 파일을 계속 붙잡고 있으므로 복사해 둠
+        for st in opt.state.values():
+            st.update({k: v.clone() for k, v in st.items() if torch.is_tensor(v)})
+        sched.load_state_dict(at["sched"])
+        print(f"  이어서 시작: epoch {at['ep'] + 1}, {at['n']}묶음 뒤", flush=True)
     model.train()
-    for ep in range(epochs):
-        random.shuffle(idx)
+    for ep in range(at["ep"] if at else 0, epochs):
+        if at:
+            idx = at["idx"]
+        else:
+            random.shuffle(idx)
         # 길이가 비슷한 문장끼리 묶어 빈칸(padding)을 줄임: 256개씩 길이로 정렬한 뒤 32개씩 자르고, 묶음 순서는 섞음
         batches = []
         for g in range(0, len(idx), 256):
             chunk = sorted(idx[g : g + 256], key=lambda j: len(texts[j]))
             batches += [chunk[i : i + 32] for i in range(0, len(chunk), 32)]
         random.shuffle(batches)
-        total = 0.0
-        for n, b in enumerate(batches, 1):
+        total, done = 0.0, 0
+        if at:
+            batches, total, done = at["batches"], at["total"], at["n"]
+            random.setstate(at["random"])
+            torch.set_rng_state(at["torch"].clone())
+            # 저장 파일을 놓아야 윈도우에서 다음 저장이 덮어쓸 수 있음
+            at = None
+            gc.collect()
+        for n, b in enumerate(batches[done:], done + 1):
             # 8개씩 나눠 계산하고 기울기를 더함. 결과는 32개를 한 번에 볼 때와 같고 메모리는 덜 씀
             target = torch.tensor(labels[b])
             denom = weight[target].sum() if weight is not None else len(b)
@@ -196,6 +247,21 @@ def train(texts: list[str], labels: np.ndarray, epochs: int = 3, seed: int = SEE
             opt.zero_grad()
             if n % 50 == 0:
                 print(f"    {n}/{len(batches)}", flush=True)
+                if ckpt:
+                    save_state(
+                        ckpt,
+                        key=key,
+                        model=model.state_dict(),
+                        opt=opt.state_dict(),
+                        sched=sched.state_dict(),
+                        ep=ep,
+                        n=n,
+                        total=total,
+                        idx=idx,
+                        batches=batches,
+                        random=random.getstate(),
+                        torch=torch.get_rng_state(),
+                    )
         print(f"  epoch {ep + 1}: loss {total / len(idx):.4f}", flush=True)
     model.eval()
     return tok, model
@@ -300,7 +366,10 @@ def export(out: Path = OUT, seed: int = SEED) -> None:
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
     texts, y, groups = load()
-    tok, model = train(texts, y, seed=seed)
+    # 몇 시간 걸리므로 중간에 꺼져도 같은 명령으로 이어서 할 수 있게 저장해 둠 (약 1.3GB, 다 내보내면 지움)
+    ckpt = ROOT / "ml" / "data" / f"{out.name}_ckpt.pt"
+    ckpt.parent.mkdir(parents=True, exist_ok=True)
+    tok, model = train(texts, y, seed=seed, ckpt=ckpt)
     out.mkdir(parents=True, exist_ok=True)
     enc = tok(["예시 문장"], return_tensors="pt")
     fp32 = out / "model_fp32.onnx"
@@ -360,7 +429,8 @@ def export(out: Path = OUT, seed: int = SEED) -> None:
         f"- 학습 문장 {len(texts)}개 (사기 {int((y == 1).sum())}, 스팸 {int((y == 2).sum())}): "
         f"eval/·ml/train_extra.tsv{'·ml/train_spam.tsv' if CFG['spam'] else ''}의 합성 문장, "
         f"songys/Chatbot_data(MIT) 일상 대화 {CFG['chatbot']}개, "
-        f"대화 조각 {CFG['conversations']}개. 번호를 가리고 규칙과 같은 글 정리(rule_view)를 한 뒤\n"
+        f"대화 조각 {CFG['conversations']}개, 띄어쓰기 사본 {CFG['spacing']}개. "
+        "번호를 가리고 규칙과 같은 글 정리(rule_view)를 한 뒤\n"
         f"- label smoothing {CFG['smooth']}, 무게 {CFG['weighted']}, 최대 {MAX_LEN}토큰, "
         "int8 양자화 ONNX(7비트 가중치)\n"
         f"- 출력: logits[{', '.join(LABELS)}], embedding(문장 벡터). config.json에 갈래·글 정리 방식, "
@@ -371,6 +441,7 @@ def export(out: Path = OUT, seed: int = SEED) -> None:
         "바탕 모델 라이선스는 Hugging Face에서 확인\n",
         encoding="utf-8",
     )
+    ckpt.unlink(missing_ok=True)
     print("내보냄:", out)
 
 
@@ -386,6 +457,7 @@ if __name__ == "__main__":
     ap.add_argument("--weighted", action=argparse.BooleanOptionalAction, default=CFG["weighted"])
     ap.add_argument("--out", default=str(OUT), help="내보낼 폴더 (비교용 후보는 다른 폴더에)")
     ap.add_argument("--conversations", type=int, default=CFG["conversations"])
+    ap.add_argument("--spacing", type=int, default=CFG["spacing"], help="띄어쓰기가 어긋난 사본 수")
     ap.add_argument("--normalize", action=argparse.BooleanOptionalAction, default=CFG["normalize"])
     ap.add_argument("--spam", action=argparse.BooleanOptionalAction, default=CFG["spam"])
     a = ap.parse_args()
@@ -395,6 +467,7 @@ if __name__ == "__main__":
         base=a.base,
         weighted=a.weighted,
         conversations=a.conversations,
+        spacing=a.spacing,
         normalize=a.normalize,
         spam=a.spam,
     )
