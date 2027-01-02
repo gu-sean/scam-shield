@@ -11,7 +11,7 @@ import hashlib
 import urllib.request
 from pathlib import Path
 
-SHA256 = "8151d3fad658fef99397c24a17b3b3aef568b0bfd7ab7a446bb099373d062c68"
+SHA256 = "51a5d30cf68113c6f8c3558a32bb57b6117f1fd2d3791e98c399ed38f72209e9"
 OUT = Path(__file__).resolve().parents[1] / "app" / "models" / "scam_clf" / "model.onnx"
 
 
